@@ -1,0 +1,20 @@
+# 换行符归一化。
+# 本项目在 Windows 上开发（Git Bash），而 .sh 脚本可能被拿到 Linux/容器里执行 ——
+# 若被 checkout 成 CRLF，Linux 会报 `bash: $'\r': command not found`，
+# 且报错指向行首、看不出是换行符问题。所以脚本强制 LF。
+* text=auto
+
+*.sh   text eol=lf
+
+# ★ .cmd / .bat 存 **GBK** 编码，不是 UTF-8 —— 这不靠属性实现，靠约定 + 守卫：
+#   中文 Windows 的 cmd.exe 按 ANSI 代码页（CP936）解析批处理文件，UTF-8 的中文注释
+#   会被**从中间截断**、后半段当成命令**真的执行**，而脚本功能表面上还正常。
+#   检查 python tools/to-gbk.py --check（check_docs.py 第 6 项也查），见 docs/20 坑 44。
+#   （不用 `working-tree-encoding=GBK`：那要依赖 git 侧 iconv 支持，环境一变就静默失效。）
+*.cmd  text eol=crlf
+*.bat  text eol=crlf
+
+*.png  binary
+*.jpg  binary
+*.xlsx binary
+*.jar  binary

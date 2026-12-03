@@ -1,0 +1,108 @@
+# =====================================================================
+# AI_PLM · 版本控制忽略规则
+#
+# 设计原则：**默认忽略产物，只白名单放行"人或机器写出来、且不能再生"的东西。**
+# 反面教训：本文件上一版写的是 `plm-frontend/node_modules/`，而实际目录叫
+# `plm-ui/` —— 一条写错目录名的规则**不会报错**，只会让 123MB 的依赖被提交。
+# 所以每一条都对应真实存在的路径，改动前请先 `git status` 看效果。
+# =====================================================================
+
+# ---------- 构建产物 ----------
+target/
+*.class
+*.jar
+*.war
+
+# ---------- IDE ----------
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.claude/
+.settings/
+.project
+.classpath
+
+# ---------- 前端 ----------
+plm-ui/node_modules/
+plm-ui/dist/
+plm-ui/.vite/
+plm-ui/node_modules/.vite/
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# ---------- 备份产物（★ 绝不入库）----------
+# 备份里是**完整业务数据库**（含客户图纸索引、人员、审批记录），
+# 体积大且一旦入库就等于把生产数据永久留在 git 历史里。
+# 备份该放运维侧的备份存储，不是版本库。
+backup/
+
+# ---------- 运行期数据（★ 绝不入库）----------
+# var/vault 是文件仓库的真实 blob（sha256 命名），带内容与体积；它属于"部署环境的数据"，
+# 不属于"代码"。入库会让仓库被图纸撑爆，而且它本来就不该在多实例间共享（见 docs/17 §2.2）。
+var/
+logs/
+*.log
+
+# ---------- 临时文件 ----------
+sc.txt
+*.tmp
+*.bak
+*.bak.*
+
+# ---------- 系统 ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- 参照物（只读 clone，不进主工程）----------
+_refs/
+
+# ---------- .workbuddy：白名单模式 ----------
+# 这个目录里**混着两类东西**：
+#   值钱  —— memory/（项目记忆）、tmp/ 下的验证脚本与测试夹具（verify_p2.py /
+#            run_selfcheck.sh / e2e_*.cjs / *_check.sql / *.xlsx），它们是可复跑的资产；
+#   噪音  —— tmp/ 下的日志、截图、一次性输出（app.log / *_out.txt / *.png）。
+# 所以这里用「先全忽略、再逐个放行」，而不是逐个忽略 —— 后者会随着新产物类型不断漏网。
+.workbuddy/tmp/*
+!.workbuddy/tmp/*.py
+!.workbuddy/tmp/*.sh
+!.workbuddy/tmp/*.cjs
+!.workbuddy/tmp/*.sql
+!.workbuddy/tmp/*.xlsx
+# 夹具生成器源码（如 fixtures/MakeTitleBlockPdf.java：verify_ai_file_read 每轮用它现造 PDF）。
+# 只放行源码，生成物照样忽略 —— 否则验证脚本在别人的 clone 里会因为缺生成器而跑不起来
+!.workbuddy/tmp/fixtures/
+.workbuddy/tmp/fixtures/*
+!.workbuddy/tmp/fixtures/*.java
+
+# ……但**每轮都会被重新生成**的夹具要排除在版本控制之外。
+# `verify_p2.py#build_bom_xlsx` 每次运行都重写这几个文件（内容随 RUN_TAG 变），
+# 跟踪它们的结果是：跑一次回归，工作区就脏一次，`git status` 再也分不清
+# "我改了什么"和"跑测试生成的"。夹具能再生 → 按白名单原则就该忽略。
+# 注意顺序：本规则必须排在上一行 `!*.xlsx` **之后**，否则会被白名单重新放行。
+.workbuddy/tmp/_import_*.xlsx
+
+# ---------- ★ 凭证：绝不入库 ----------
+# 凭证台账（docs/04-运维/）只写"哪台机/什么用途/谁保管/**去哪取**"，不写密码本体。
+# 下面几条是**兜底拦截，不是许可** —— 不要试图测试它灵不灵。
+# 理由：密码一旦提交就**永久留在 git 历史里**（git log -p 可捞回），
+#      删掉文件删不掉历史；推了远端就等于泄漏，只能改密码 + 全量清洗历史。
+# 真密码放密码管理器 / 运维侧密钥库。
+**/secrets/
+**/*.env
+**/*.env.*
+!**/*.env.example
+!/.env.production.example
+**/credentials*
+**/*.pem
+**/*.key
+# Alertmanager 配置是渲染产物，含 SMTP 密码 —— 只入库 .tmpl，不入库 .yml
+deploy/alertmanager/alertmanager.yml
+# 自签脚本生成的 openssl 配置（含域名，每次 --force 重写）—— 是产物不是源
+deploy/certs/openssl.cnf
+**/*.p12
+**/*.jks
+**/*.keystore

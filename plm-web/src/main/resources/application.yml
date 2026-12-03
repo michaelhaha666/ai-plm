@@ -1,0 +1,295 @@
+server:
+  # ★ 这个值会被环境变量 SERVER_PORT / SERVER__PORT 覆盖（Spring 宽松绑定）。
+  #   本机踩过：宿主进程注入了 SERVER__PORT=57382，于是 Tomcat 去抢宿主的端口，
+  #   启动报 "Port 57382 was already in use"，而这里写的 8080 看起来毫无问题。
+  #   排查口诀与 log-impl 那次同源：**配置改了不生效，先查优先级**
+  #   （命令行参数 > 环境变量 > application-*.yml > application.yml）。
+  #   命令行加 --server.port=8080 即可压过，见 dev.cmd。
+  port: 8080
+  shutdown: graceful
+  tomcat:
+    # ★ 必须与 multipart 的 max-request-size 匹配（单位是字节，这里用 MB 简写）。
+    #   maxSwallowSize 决定"请求被拒后，Tomcat 是否把剩余请求体读完再回响应"。
+    #   默认只有 2MB：超过限制的上传会**直接重置连接**，于是
+    #   GlobalExceptionHandler 里那句"文件超过上传上限"根本发不出去，
+    #   浏览器只会报一个含糊的"网络错误" —— 友好提示形同虚设。
+    max-swallow-size: 600MB
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+spring:
+  application:
+    name: AI_PLM
+  profiles:
+    active: dev
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  # ---------------------------------------------------------------
+  # 上传体积上限。
+  # ★ 不配这里的后果是 **单文件 1MB**（Spring Boot 默认值），而本项目此前
+  #   上传过的最大文件只有 254KB（一张导入模板），所以从来没撞上 ——
+  #   直到有人传第一张真实图纸。届时前端只会看到一个含糊的 500，
+  #   看不出是大小限制，排查要从 MaxUploadSizeExceededException 一路翻过来。
+  #   上限按"离散制造的单张装配体"取值：主流 CAD 装配体在 100~500MB 量级。
+  #   file-size-threshold=2MB：小于它留在内存（小文件不必写盘），
+  #   大于它由容器落到临时目录 —— 与 VaultFileService#storeStream 的流式落盘配合，
+  #   两边都做对了，内存占用才真正与文件大小无关。
+  # ---------------------------------------------------------------
+  servlet:
+    multipart:
+      max-file-size: 512MB
+      max-request-size: 600MB
+      file-size-threshold: 2MB
+
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+
+  # ---------------------------------------------------------------
+  # Flyway：sql/*.sql 就是唯一真相，构建期不复制、不转存。
+  #
+  # ★ locations 必须是**单个确定的路径**，且不能是随工作目录漂移的相对路径。
+  #   踩过的坑：原来是 "filesystem:sql,filesystem:../sql" 两个位置都试 —— 想同时
+  #   兼容 mvn spring-boot:run（CWD=plm-web，命中 ../sql）与 java -jar（CWD=项目根，
+  #   命中 sql）。两种启动确实都能跑，代价是**每次启动都打一条 ERROR**
+  #   （Flyway 把"位置不存在"记在 ERROR 级别）。两个后果都是慢慢发作的：
+  #     ① 真错误被淹在固定噪声里，看日志的人学会忽略 ERROR；
+  #     ② 任何基于 ERROR 的告警每次启动都误报。
+  #   更要命的是"两个都试"与 fail-on-missing-locations 天然冲突 ——
+  #   想 fail-fast 就只能有一个位置。所以改成单一路径 + fail-fast：
+  #     dev profile 里钉成绝对路径（与 plm.vault.root 同一套理由）；
+  #     生产用 PLM_SQL_DIR 指到 sql/ 目录，或把 sql/ 放在工作目录下。
+  #
+  # ★ fail-on-missing-locations: true 是**有意打开**的，别关：
+  #   实测关着的时候，locations 指错只会打一条 ERROR，应用**照常启动**，
+  #   带着"schema 没就绪"一路跑下去 —— 在全新部署上表现为"服务活着、所有接口
+  #   报表不存在"，排查成本极高（这条是实测出来的：故意把 locations 指向不存在的
+  #   目录，进程照样活过 120 秒）。打开后这种情况直接启动失败。
+  # ---------------------------------------------------------------
+  flyway:
+    enabled: true
+    locations: filesystem:${PLM_SQL_DIR:sql}
+    fail-on-missing-locations: true
+    encoding: UTF-8
+    validate-on-migrate: true
+    table: flyway_schema_history
+    # 设计稿里的 ${userName} / ${row} / ${actualLen} 是**业务模板字符串**
+    # （水印文案、导入校验的错误提示），不是 Flyway 占位符。
+    # 不关掉这个开关，迁移会在解析阶段直接报 "No value provided for placeholder: ${userName}"。
+    # 关掉它不影响我们 —— 本项目的迁移脚本不使用任何 Flyway 占位符。
+    placeholder-replacement: false
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    # ★ 必须显式指定 SLF4J 适配器。不写这一行时 MyBatis 会退化成 StdOutImpl，
+    #   把每一条 SQL、参数、结果集直接打到标准输出：实测 3000 行导入期间 app.log 涨到 112MB，
+    #   格式化+写盘本身就吃掉大量时间；更严重的是**业务数据进了日志文件**
+    #   （物料编码/名称/材料全都会被打印），在受控环境里这是数据泄漏。
+    #   需要看 SQL 时把下面 logging.level 里对应的 mapper 包设成 debug 即可，不必改这里。
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      table-underline: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # prometheus 与 metrics 是给抓取端与排障用的。它们的暴露面由网络决定，
+        # 不由本行决定：nginx 只代理 /api 与 /mcp，/actuator 不出公网（见 docs/24 §3）。
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      # never：health 是公开路径（探针用），show-details 打开会把 DB/磁盘/组件状态
+      # 连同异常信息一起吐给未登录者。要看细节走 /actuator/metrics 或日志。
+      show-details: never
+      probes:
+        # liveness / readiness 分开：liveness 失败该重启，readiness 失败只该摘流量。
+        # 只暴露 /actuator/health 一个聚合端点的话，编排器无法区分"进程死了"与
+        # "数据库暂时不可用"，于是一次 DB 抖动会把所有实例一起重启。
+        enabled: true
+    metrics:
+      enabled: true
+  metrics:
+    tags:
+      # 统一打 application 标签：将来 Prometheus 里同时有多个系统时，
+      # 没有这个标签的面板只能靠 job 名区分，迁移一次就全断。
+      application: ai-plm
+    distribution:
+      percentiles-histogram:
+        # 输出 histogram_quantile 计算 p95/p99 所需的桶。
+        # 不开的话只能用 avg，而"平均 200ms"完全掩盖"1% 请求 30 秒"这种真实故障。
+        http.server.requests: true
+      slo:
+        http.server.requests: 100ms,300ms,1s,3s
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+
+# ---------------------------------------------------------------
+# 安全配置。
+#   jwt-secret 必须有默认值，否则本地起不来；但**生产必须用环境变量覆盖**，
+#   且不能与下面这个默认值相同 —— 默认值写在仓库里，等同公开。
+#   长度检查在 JwtTokenService 里做（<32 字节直接拒绝启动）。
+#   dev-header-auth 打开时若 profile 不是 dev，应用会拒绝启动。
+# ---------------------------------------------------------------
+plm:
+  # ---------------------------------------------------------------
+  # 业务指标（PlmMetrics）的刷新节奏与总开关。
+  # 关掉的场景：排查"到底是谁在定时查库"；或客户环境禁止应用主动扫描。
+  # ★ 它只读计数与时间戳，不读业务字段；查询失败不影响主流程（见 PlmMetrics 类注释）。
+  # ---------------------------------------------------------------
+  metrics:
+    enabled: ${PLM_METRICS_ENABLED:true}
+    refresh-ms: 30000
+
+  # ---------------------------------------------------------------
+  # 集群任务租约锁（V1_42）。
+  #   instance-id 留空 = 自动取"主机名:pid:随机串"。
+  #   固定它的场合：容器里主机名与 pid 都不可靠（例如 K8s 里 pid 恒为 1 且滚动更新时
+  #   新老 Pod 同名），或需要在日志里用固定标识区分实例。
+  # ---------------------------------------------------------------
+  cluster:
+    instance-id: ${PLM_CLUSTER_INSTANCE_ID:}
+
+  # ---------------------------------------------------------------
+  # 异步执行器（转换队列的消费者）。
+  #
+  # ★ 在本轮之前，全仓有 **0 个** @Scheduled / @Async：
+  #   sys_conversion_job 表建好了、消费者逻辑（processPending）也写完了，
+  #   却**没有任何东西会去调用它**。症状是上传一份 PDF 之后预览永远不出现，
+  #   除非运维记得手动 curl 一次 POST /api/files/conversions/process-pending。
+  #   这类"设施建了一半"的缺口不会让任何页面报错，所以验收永远是绿的。
+  #
+  # 三条腿（缺一条就会在特定场景下露出来）：
+  #   轮询   —— 兜底与自愈（重启后遗留的任务能被捡起来）
+  #   事件   —— 低延迟（上传成功即刻消费，不必等下一个轮询周期）
+  #   回收   —— 兜住"进程死在半路"（否则那行永远停在 RUNNING 且重启不自愈）
+  # ---------------------------------------------------------------
+  job:
+    conversion:
+      # 关掉 = 本进程完全不消费（连定时任务都不注册，不是空转）。
+      #   用途：① 把消费挪到独立进程；② 构造"任务只入库、不执行"的状态做测试
+      #   （验证脚本的反例自证就靠它 —— 同一个 jar，关开关时任务停在 PENDING）。
+      enabled: ${PLM_JOB_CONVERSION_ENABLED:true}
+      # 轮询间隔。fixedDelay 语义（上一轮跑完再等 5 秒），不会与上一轮重叠。
+      poll-interval-ms: 5000
+      # 首次延迟：等 Flyway 迁移、插件注册表首次加载做完再开始消费，
+      #   否则开局会刷一堆"表不存在"——是噪声不是问题。
+      initial-delay-ms: 15000
+      batch-size: 20
+      # 单次触发最多连续跑几轮。防止持续上传把（单线程的）调度器钉死在一处，
+      #   挡住其他定时任务。剩下的留给下一次轮询。
+      max-rounds: 20
+      # 僵死判定：RUNNING 超过这个时长仍未收尾就放回队列。
+      #   正常转换是秒级（PDF 首帧光栅化），此值必须远大于正常耗时 ——
+      #   否则会把正在正常跑的任务误判成僵尸、导致同一任务被跑两遍。
+      stale-timeout-minutes: 30
+      # 自动执行次数上限。约束的是"自动重试"；人工 retry 会清零重来，
+      #   所以"装好插件点重试"这条路不会被它挡住。
+      max-try: 3
+      recover-interval-ms: 60000
+  # ---------------------------------------------------------------
+  # 异步线程池。
+  #   核心/上限按"本机核数"取：池里真正在跑的是 CPU 密集的 PDF 光栅化，
+  #   线程数多于核数只会互相抢 CPU，不会更快。
+  #   队列满时退化为"提交线程自己执行"（CallerRunsPolicy）—— 上传会变慢，
+  #   但任务一个都不会丢。默认的 AbortPolicy 会把上传变成 500，
+  #   而 DiscardPolicy 会静默丢任务，两个都不能用。
+  # ---------------------------------------------------------------
+  async:
+    core-pool-size: 2
+    max-pool-size: 4
+    queue-capacity: 200
+  web:
+    # ---------------------------------------------------------------
+    # Spring MVC 异步请求超时（大文件下载用的 StreamingResponseBody）。
+    # ★ 不配的后果是取容器默认（Tomcat 30 秒）：超过就切断响应流，
+    #   大文件在慢链路上传到一半断掉，服务器侧只有一条含糊的异步超时 ——
+    #   而文件本身完好、元数据完好，排查会一路怀疑到网络和存储上去。
+    #   详见 WebMvcConfig#configureAsyncSupport。
+    # ---------------------------------------------------------------
+    async-timeout-ms: 600000
+
+  # ---------------------------------------------------------------
+  # 文件内容存储的实现。
+  #   local —— 本地磁盘（默认）。单机部署与开发环境用；
+  #            多实例部署时**会出问题**：A 传的附件 B 读不到，
+  #            而 MySQL 元数据共享，所以从数据侧完全看不出异常。
+  #   s3    —— S3 协议对象存储（AWS S3 / MinIO / 阿里 OSS / 华为 OBS）。★ 多实例必选。
+  #            改这里即可，业务代码不用动（字节的存取已全部收敛到 StorageService）。
+  # 历史行的存储介质记录在 vault_file.storage_type，所以两种介质可以共存：
+  # 旧文件继续从旧介质读，新文件走新介质，按需搬迁。
+  # ---------------------------------------------------------------
+  storage:
+    type: ${PLM_STORAGE_TYPE:local}
+    # ---------------------------------------------------------------
+    # type=s3 时的连接参数。凭据只从环境变量注入，**不允许写在这里**。
+    #   不配 endpoint/凭据也能启动（此时本实现只作为"历史介质"注册），
+    #   但写文件会失败 —— 这是有意的：type=s3 却没配好，应该在启动期就炸。
+    # 兼容：AWS S3 / MinIO / 阿里 OSS(S3 兼容) / 华为 OBS(S3 兼容)。
+    # ---------------------------------------------------------------
+    s3:
+      endpoint: ${PLM_S3_ENDPOINT:}
+      access-key: ${PLM_S3_ACCESS_KEY:}
+      secret-key: ${PLM_S3_SECRET_KEY:}
+      bucket: ${PLM_S3_BUCKET:ai-plm-vault}
+      region: ${PLM_S3_REGION:us-east-1}
+      # 启动期探测桶的有限重试窗口（默认 15 次 × 2s ≈ 30s）。
+      # 为什么需要：编排只保证存储"先启动"、不保证"先就绪" ——
+      # 对象存储进程通常先 listen 端口再加载元数据，这期间请求会被直接关闭。
+      # 没有这个窗口，应用会"启动失败 → 被重启 → 又失败"，而真实原因只是差几秒。
+      # 注意：只重试网络类异常；S3 已应答的 AccessDenied 等属确定性问题，立即失败。
+      # 窗口用尽仍失败则启动失败，**不会**静默退回本地盘（会造成两实例数据分裂）。
+      init-retry-times: ${PLM_S3_INIT_RETRY_TIMES:15}
+      init-retry-interval-ms: ${PLM_S3_INIT_RETRY_INTERVAL_MS:2000}
+  # 上面选 local 时，这个根目录才起作用。
+  security:
+    jwt-secret: ${PLM_SECURITY_JWT_SECRET:dev-only-secret-change-me-in-production-32bytes-min}
+    jwt-ttl-minutes: 480
+    jwt-issuer: ai-plm
+    # ★ 2026-10-13 由 true 改为 false。
+    #   语义：租户内**一条 ACL 都没有**时，是否放行全部权限。
+    #   为什么现在能关：CONTAINER/0 上已有三条种子授权（V1_5），
+    #     admin=255(全权) / engineer=203(读·改·检出·建版本·建对象) / viewer=1(只读)。
+    #     判定会走"命中容器级条目"的分支，**根本不经过这个开关**（见 AclServiceImpl#containerPermBits）。
+    #   为什么必须关：它是"默认放行" —— 一旦 ACL 表被清空（新建租户、误删、换环境），
+    #     系统会在**没有任何提示**的情况下对所有登录用户开放全部权限。
+    #     一个默认放行的权限系统，在客户做一次安全评审时就会被打回。
+    #   关闭后的运维注意：**新建租户必须先配 CONTAINER 授权**，
+    #     否则该租户下所有人都没有权限。这是"默认拒绝"的正确表现，不是故障。
+    acl-bootstrap-allow: false
+    dev-header-auth: false
+  # ---------------------------------------------------------------
+  # 文件仓库根目录。
+  # ★ 这里的默认值是**相对路径**，解析结果取决于进程的工作目录 ——
+  #   mvn -pl plm-web spring-boot:run 会把工作目录设成 plm-web/，
+  #   直接跑 jar 时又是项目根目录。而 MySQL 里的 vault_file 元数据只有一份，
+  #   于是"换个方式启动"= 换了一个存储根 ⇒ 老附件全部报
+  #   「文件内容缺失（元数据存在但存储路径下找不到）」。
+  #   所以：dev profile 里把它钉成绝对路径；生产用环境变量 PLM_VAULT_ROOT 指到
+  #   持久化卷。启动日志里会打出解析后的绝对路径（LocalStorageService#logRoot），
+  #   配错时第一眼就能看见，不用等用户点开附件。
+  # ---------------------------------------------------------------
+  vault:
+    root: ${PLM_VAULT_ROOT:var/vault}
+
+logging:
+  # 每行日志带追踪号（TraceIdFilter 放进 MDC；请求之外的行显示 -）。
+  # 用户报错给出响应里的 traceId，grep 这一串就能捞出整次请求，含它触发的异步任务（E10）
+  pattern:
+    level: "%5p [%X{traceId:--}]"
+  level:
+    root: INFO
+    # 需要排查 SQL 时取消下面这行的注释（配合上面的 Slf4jImpl，SQL 才会按日志级别输出）
+    # com.aiplm.plm.core.mapper: debug

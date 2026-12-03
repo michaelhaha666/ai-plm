@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      内联 SVG 图标。用 data URI 而不是放一个 .ico 到 public/：
+      单文件分发时不会因为漏拷 static 资源而 404；顺带避免浏览器每次
+      都去请求 /favicon.ico 得到一个 404（控制台里会多一条 error）。
+    -->
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%233b6ef6'/><path d='M11.5 24V8h6a5.5 5.5 0 0 1 0 11h-3.5' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <title>AI_PLM · 产品生命周期管理</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

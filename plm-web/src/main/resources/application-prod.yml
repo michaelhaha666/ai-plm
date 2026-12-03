@@ -1,0 +1,15 @@
+# 生产容器 profile：所有路径指向容器内固定位置，所有敏感值由环境变量注入。
+spring:
+  datasource:
+    url: jdbc:mysql://${PLM_DB_HOST:mysql}:${PLM_DB_PORT:3306}/${MYSQL_DATABASE}?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&rewriteBatchedStatements=true
+    username: ${MYSQL_USER}
+    password: ${MYSQL_PASSWORD}
+  flyway:
+    locations: filesystem:${PLM_SQL_DIR}
+
+plm:
+  vault:
+    root: ${PLM_VAULT_ROOT}
+  security:
+    # prod profile 不允许退回 application.yml 的开发默认 JWT 密钥。
+    jwt-secret: ${PLM_SECURITY_JWT_SECRET}

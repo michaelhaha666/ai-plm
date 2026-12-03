@@ -1,0 +1,51 @@
+# ============================================================================
+# 自动备份叠加层 —— 定时把数据库与文件仓库打成一份可验收的备份
+#
+#   # ① 先渲染告警配置（含 SMTP 密码，产物已 gitignore）
+#   python tools/render_alertmanager.py
+#
+#   # ② 构建并手动跑一次
+#   docker compose -f docker-compose.prod.yml -f docker-compose.backup.yml build backup
+#   docker compose -f docker-compose.prod.yml -f docker-compose.backup.yml run --rm backup
+#
+#   # ③ 挂到宿主机 cron（每天 3:00）
+#   0 3 * * * cd /opt/ai-plm && bash tools/backup-cron.sh >> /var/log/plm-backup.log 2>&1
+#
+# ★ 为什么用「cron + docker compose run --rm」而不是在容器里跑 crond：
+#   ① 容器里跑 crond 需要容器内有 cron 且镜像能装包，客户内网多半装不了；
+#   ② 容器常驻 = 多一个需要监控的进程，它自己挂了没人知道；
+#   ③ cron 在宿主机上，失败退出码直接进系统日志，可被宿主机日志告警兜底。
+#   代价是备份依赖宿主机 cron 存在 —— 这在本项目的部署形态（单机 docker）
+#   下是默认成立的，且比引入一个常驻容器更符合"少一个可动部件"的原则。
+#
+# ★ 定时表达式要写在哪：
+#   本文件**不定义** cron 表达式（compose 无法表达"什么时候跑"）。
+#   表达式在 deploy/backup/plm-backup.cron（crontab 模板）
+#   与 deploy/backup/systemd/plm-backup.timer（systemd 模板）里，二选一。
+# ============================================================================
+services:
+  backup:
+    build:
+      context: .
+      dockerfile: deploy/backup/Dockerfile
+    # 手动 / cron 触发，非常驻
+    restart: "no"
+    environment:
+      # 走直连模式：用镜像自带的客户端连 MySQL 服务名
+      MYSQL_HOST: ${PLM_BACKUP_MYSQL_HOST:-mysql}
+      MYSQL_PORT: ${PLM_BACKUP_MYSQL_PORT:-3306}
+      MYSQL_USER: ${PLM_BACKUP_MYSQL_USER:-root}
+      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-}
+      PLM_BACKUP_DB: ${MYSQL_DATABASE:-ai_plm}
+      PLM_BACKUP_DIR: /backup
+      PLM_BACKUP_RETAIN_DAYS: ${PLM_BACKUP_RETAIN_DAYS:-14}
+      PLM_BACKUP_VAULT_SRC: ${PLM_BACKUP_VAULT_SRC:-/vault}
+      PLM_ALERTMANAGER_URL: ${PLM_ALERTMANAGER_URL:-http://alertmanager:9093}
+    volumes:
+      # 备份落地目录：宿主机 ./backup ↔ 容器 /backup
+      - ./backup:/backup
+      # 文件仓库（只读）：没配 PLM_BACKUP_VAULT_SRC 时也不会去动它
+      - ${PLM_VAULT_ROOT:-./var/vault}:/vault:ro
+    depends_on:
+      mysql:
+        condition: service_healthy

@@ -1,0 +1,85 @@
+name: ai-plm
+
+# 单机生产编排：只暴露 Nginx；MySQL 与 Spring Boot 仅处于内部网络。
+# 密码与 JWT 密钥只从未入库的 .env.production 读取；启动命令必须带 --env-file。
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+    volumes:
+      - plm_mysql_data:/var/lib/mysql
+    healthcheck:
+      # 必须走 TCP；localhost 会命中初始化临时实例的 Unix Socket，造成假健康。
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      PLM_DB_HOST: mysql
+      PLM_DB_PORT: 3306
+      PLM_SQL_DIR: /opt/aiplm/sql
+      PLM_VAULT_ROOT: /data/vault
+      PLM_STORAGE_TYPE: local
+      PLM_SECURITY_JWT_SECRET: ${PLM_SECURITY_JWT_SECRET}
+      # 密钥落库的主密钥（AES-256-GCM）。不设不影响启动，只影响「模型配置页」里
+      # "密钥来源 = 加密存库"这一档：不设时那一档直接拒绝写入（绝不退化成明文）。
+      PLM_SECRET_KEY: ${PLM_SECRET_KEY:-}
+    volumes:
+      - plm_vault_data:/data/vault
+      # 交换目录单独挂卷：ERP 文件交换是"拉进来—处理—回写"的多轮过程，
+      # 容器重建时若丢了中间文件，会表现为"这一批数据莫名少了几条"。
+      - plm_exchange_data:/data/exchange
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:8080/actuator/health >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      # 空库首次部署需执行全部 Flyway 迁移；宽限期内仍会探测，但失败不计入重试。
+      start_period: 300s
+
+  web:
+    build:
+      context: ./plm-ui
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${PLM_HTTP_PORT:-8080}:80"
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1/healthz | grep -qx ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  plm_mysql_data:
+    name: ai_plm_mysql_data
+  plm_vault_data:
+    name: ai_plm_vault_data
+  plm_exchange_data:
+    name: ai_plm_exchange_data

@@ -1,0 +1,81 @@
+# =====================================================================
+#  AI_PLM · 本地开发依赖
+#
+# ★ 项目名必须写死：不写的话 Docker 按<b>目录名</b>推导，生产栈（docker-compose.prod.yml，
+#   name: ai-plm）与开发库都会显示成 "AI_PLM"，Docker Desktop 里出现两个同名分组，
+#   分不清哪个是生产、哪个是本地库 —— 而停错一个的代价是停掉正在被人用的环境。
+#   这里叫 ai-plm-public-dev；README 与 docs/33 里的命令一律用这个名字。
+# =====================================================================
+
+name: ai-plm-public-dev
+
+#  只包含**开发数据库**。应用本身（后端 / 前端）仍用 dev.cmd 或 mvn 启动，
+#  不放进容器 —— 开发期要的是热重载和 IDE 断点，不是镜像。
+#
+#  为什么要有这个文件：原来起开发库只有 docs/13 §6.1 里的一行长命令，
+#  新成员要么找不到、要么抄错端口。容器编排应该可执行、可 review、可版本控制。
+#
+#  用法（在项目根目录执行）：
+#    docker compose up -d        # 起开发库（首次会自动初始化 ai_plm 库）
+#    docker compose ps           # 看状态 / healthcheck
+#    docker compose logs -f      # 看日志
+#    docker compose stop         # 停（数据保留）
+#    docker compose down         # 删容器（数据卷保留）
+#    docker compose down -v      # ★ 连数据卷一起删 = 彻底重建，数据全丢
+#
+#  ⚠️ 从「手工 docker run」迁移到本文件时的一次性操作：
+#      旧容器叫 plm-mysql-public，占了同名，直接 up 会报 container name already in use。
+#      先执行： docker rm -f plm-mysql-public
+#      再用：   docker compose up -d
+#      数据不会丢 —— 它在下面这个**已存在的**数据卷 plm_public_mysql_data 里，
+#      所以这里必须写死卷名（见 volumes.plm_public_mysql_data.name），
+#      否则 compose 会新建一个空卷，表现为"表全没了"。
+# =====================================================================
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: plm-mysql-public
+
+    # 显式写出字符集：与镜像默认值一致（utf8mb4 / utf8mb4_0900_ai_ci），
+    # 今天写不写都行，写出来是为了不依赖"某个 tag 的默认值恰好没变"。
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+
+    environment:
+      MYSQL_ROOT_PASSWORD: plm123456
+      MYSQL_DATABASE: ai_plm
+      TZ: Asia/Shanghai
+
+    ports:
+      # 宿主 3306 通常已被本机 MySQL80 占用，所以映射到 13316。
+      # 对应 application-dev.yml 里的默认端口 PLM_DB_PORT:13316。
+      - "127.0.0.1:13316:3306"
+
+    volumes:
+      - plm_public_mysql_data:/var/lib/mysql
+
+    healthcheck:
+      # 用 mysqladmin ping 而不是看端口：端口通了不代表 mysqld 初始化完了
+      # （首次启动要跑几十秒的初始化，这期间连上去会报 "Access denied"）。
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pplm123456"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+    restart: unless-stopped
+
+volumes:
+  plm_public_mysql_data:
+    # ★ 必须显式写 name：不加这行，compose 会按「项目名_卷名」新建卷，
+    #   与已有的 plm_public_mysql_data 不是同一个 —— 表现是"起来了一个空库"。
+    #
+    # ★ 第一次带 name: ai-plm-public-dev 启动时会有一条 warning：
+    #   volume "plm_public_mysql_data" already exists but was created for project "ai_plm"
+    #   —— 这条是**预期内**的，可以忽略：卷是用显式名字找到的，数据不会丢
+    #   （改名前后的 part 行数一致）。故意不用 external: true，因为新同事第一次 clone
+    #   时卷还不存在，external 会让 `docker compose up -d` 直接失败 ——
+    #   开发依赖的第一条命令不该要求先手工建卷。
+    name: plm_public_mysql_data

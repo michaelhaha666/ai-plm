@@ -1,0 +1,42 @@
+# ============================================================================
+# 自带 MinIO 叠加层（可选）—— 给"客户没有现成对象存储"的试点环境用
+#
+#   docker compose -f docker-compose.prod.yml -f docker-compose.s3.yml \
+#                  -f docker-compose.minio.yml --env-file .env.production up -d
+#
+# ★ 为什么被拆成单独一层、而且不作为生产默认：
+#   ① 生产上对象存储通常由客户的存储团队提供（容量、备份、生命周期、跨区）；
+#      我们塞一个 MinIO 进去，等于把"存储运维"也揽过来，且备份策略会变成两份。
+#   ② 镜像仓库可达性不由我们控制：minio/minio 在部分网络环境/镜像策略下不可拉取。
+#      真拉不到时改 PLM_MINIO_IMAGE 指向客户私有仓库的镜像即可，不需要改本文件。
+#      验收用的是同协议的 S3 兼容实现（见 .workbuddy/tmp/verify_ops.py 的 Stage 2），
+#      代码只依赖 S3 协议，不依赖 MinIO 任何私有接口。
+#
+# ★ 单机 MinIO 不是高可用：它自身只有一个副本。生产上要么用客户的对象存储服务，
+#   要么用 MinIO 的分布式模式（4 节点起）。本层只解决"试点环境怎么跑起来"。
+# ============================================================================
+services:
+  minio:
+    image: ${PLM_MINIO_IMAGE:-minio/minio:RELEASE.2025-04-22T22-12-26Z}
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${PLM_S3_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${PLM_S3_SECRET_KEY}
+    volumes:
+      - plm_minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  app:
+    depends_on:
+      minio:
+        condition: service_healthy
+
+volumes:
+  plm_minio_data:
+    name: ai_plm_minio_data

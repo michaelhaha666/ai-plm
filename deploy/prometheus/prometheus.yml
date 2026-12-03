@@ -1,0 +1,42 @@
+# ============================================================================
+# Prometheus 抓取配置（由 docker-compose.observability.yml 挂载）
+#
+# 只抓应用与自身：MySQL 的指标需要 mysqld-exporter，本排版未引入 ——
+# 数据库的关键信号（连接池饱和、慢查询）在**应用侧**已有等价指标
+# （hikaricp_connections_*、http_server_requests_seconds），
+# 先上应用侧指标能覆盖 80% 的故障；缺的 20%（锁等待、复制延迟）
+# 等客户环境确认数据库形态后再加，避免为了"看起来完整"先摆一堆没人看的面板。
+# ============================================================================
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  # 抓取超时小于间隔：否则一次卡住的抓取会挤掉下一轮，形成"指标空洞"
+  scrape_timeout: 10s
+  external_labels:
+    system: ai-plm
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+# 告警外发：Prometheus 只负责判定 firing，通知由 Alertmanager 统一发出。
+# 为什么不直接在 Prometheus 里发：通知渠道、静默、抑制、去重都是 Alertmanager 的职责，
+# 分开之后"规则在不在 firing"和"通知发出去没有"可以在两个界面上分别确认，
+# 排查"为什么我没收到告警"时不用猜是哪一段坏的。
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+scrape_configs:
+  # 应用指标。app:8080 走容器内网，不经过 nginx ——
+  # /actuator/prometheus 在 JwtAuthFilter 里是放行路径，安全边界靠的正是这个网络拓扑。
+  - job_name: ai-plm
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["app:8080"]
+        labels:
+          instance_name: ai-plm
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]

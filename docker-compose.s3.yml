@@ -1,0 +1,30 @@
+# ============================================================================
+# 共享对象存储（S3 协议）叠加层 —— 多实例部署的**前提**
+#
+#   用法：docker compose -f docker-compose.prod.yml -f docker-compose.s3.yml \
+#                        --env-file .env.production up -d
+#
+# ★ 本层**不启动任何存储服务**，只把应用切到 S3，指向客户已有的对象存储。
+#   这是生产上的主流形态：客户用 AWS S3 / 阿里 OSS / 华为 OBS / 自建 MinIO，
+#   由客户的存储团队负责容量、备份与生命周期；我们不把存储塞进应用编排里。
+#   需要"开箱即用自带一个 MinIO"时，再叠一层 docker-compose.minio.yml。
+#
+# 为什么单机交付不需要它：
+#   单机用本地卷就够了。多拉起一个对象存储只是多一份内存与一个必须备份的数据卷。
+#   而多实例部署时它不是可选项 —— 没有共享介质，A 实例传的附件 B 实例读不到，
+#   且数据库侧完全看不出异常（元数据共享，只有字节不在）。
+#
+# ★ 迁移注意：从 local 切到 s3 之后，**历史文件仍在旧卷上**。
+#   vault_file.storage_type=LOCAL 的行会继续从本地卷读（见 StorageRegistry），
+#   所以切换期间必须保留 plm_vault_data 卷，不能删。
+#   搬迁工具与分批切换步骤见 docs/24 §4。
+# ============================================================================
+services:
+  app:
+    environment:
+      PLM_STORAGE_TYPE: s3
+      PLM_S3_ENDPOINT: ${PLM_S3_ENDPOINT}
+      PLM_S3_ACCESS_KEY: ${PLM_S3_ACCESS_KEY}
+      PLM_S3_SECRET_KEY: ${PLM_S3_SECRET_KEY}
+      PLM_S3_BUCKET: ${PLM_S3_BUCKET:-ai-plm-vault}
+      PLM_S3_REGION: ${PLM_S3_REGION:-us-east-1}

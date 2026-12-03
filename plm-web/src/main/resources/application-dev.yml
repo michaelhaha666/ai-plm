@@ -1,0 +1,54 @@
+# 本地开发环境。
+# 数据库是 Docker 里的一次性 MySQL（见 docs/13），端口 13316 避开本机 MySQL80 的 3306。
+# 连接串里的 allowPublicKeyRetrieval 是 MySQL 8 caching_sha2_password 在非 SSL 下必需的，
+# 少了它第一次连接会报 "Public Key Retrieval is not allowed"。
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:${PLM_DB_PORT:13316}/${PLM_DB_NAME:ai_plm}?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&rewriteBatchedStatements=true
+    username: ${PLM_DB_USER:root}
+    password: ${PLM_DB_PASSWORD:plm123456}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      pool-name: PlmHikariPool
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 10000
+      max-lifetime: 1700000
+  # 启动脚本提供绝对迁移目录，手工启动时以项目根目录为工作目录。
+  flyway:
+    locations: filesystem:${PLM_SQL_DIR:${user.dir}/sql}
+
+# ⚠️ 这里**不要**再写 mybatis-plus.configuration.log-impl。
+#   曾在此写 `StdOutImpl`（"开发期打印 SQL"），把主配置里的 Slf4jImpl 整条盖掉了 ——
+#   主配置改对了、日志照样涨到 146MB，因为**生效的是 profile 这一份**。
+#   而且 StdOutImpl 有两个不可接受的副作用：① 无条件写 stdout，没有任何级别开关；
+#   ② 连结果集一起打（物料编码/名称/材料全进日志文件）= 数据泄漏。
+#   SQL 可见性改由下面的 logging.level 控制：走 SLF4J，能随时关。
+
+# 开发期身份旁路：调接口不必先登录，直接用 X-User-Id 请求头冒充。
+# ⚠️ 只在 dev profile 下允许 —— 若这个开关在非 dev profile 下为 true，
+#    JwtAuthFilter 会在启动阶段直接抛异常（这是有意设计，防止上线忘了关）。
+plm:
+  security:
+    dev-header-auth: true
+  # ★ 开发库把文件仓库钉成**绝对路径**，理由见主配置里 plm.vault.root 的注释：
+  #   相对路径会随工作目录漂移（mvn spring-boot:run 的工作目录是 plm-web/，
+  #   直接跑 jar 是项目根），而 vault_file 元数据只有一份 ——
+  #   结果就是"附件时有时无"，且去重逻辑会把坏状态固化下来：同内容再传一次
+  #   只复用旧元数据、不补写文件。开发机上实测踩到过，见 docs/16。
+  vault:
+    root: ${PLM_VAULT_ROOT:${user.dir}/var/vault}
+  # 图片签章的签章密钥（UC-DOC-07）。★ 这个值只用于开发库，**不是凭证**：
+  #   生产不读 dev profile，必须用环境变量 PLM_SIGN_SECRET 给真密钥（主配置里没有默认值 ⇒ 不配就是"未就绪"）。
+  sign:
+    image:
+      secret: ${PLM_SIGN_SECRET:dev-only-sign-secret-not-for-production}
+
+logging:
+  level:
+    com.aiplm.plm: DEBUG
+    # SQL 语句 + 参数 + 结果集由 mapper 这一层打印。默认**关掉**：
+    # 3000 行导入时它会把每一行结果集写进 app.log（实测 146MB），
+    # 既是性能问题，也是数据泄漏。要看 SQL 就把下面这行改成 DEBUG，
+    # 或者注释掉它 —— 走 SLF4J 所以随时可关，不像 StdOutImpl 一配上就摘不掉。
+    com.aiplm.plm.core.mapper: INFO

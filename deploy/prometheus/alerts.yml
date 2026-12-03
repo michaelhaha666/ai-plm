@@ -1,0 +1,149 @@
+# ============================================================================
+# 告警规则
+#
+# 设计原则（每条都能说出"它对应哪一次真实的用户抱怨"）：
+#   ① 只告"用户能感知但系统不会报错"的事。进程挂了有容器编排，
+#      这里不重复告；这里告的是"进程活着但功能不工作"。
+#   ② 每条都有 for。瞬时抖动不是告警 —— 一过性的 5xx 峰值会让人学会忽略告警，
+#      而忽略告警比没有告警更危险。
+#   ③ 阈值先按经验给，**上客户环境后用 2 周数据回校**（docs/20 坑 21：
+#      阈值必须先量本底，不能拍脑袋）。当前值标注了各自的依据。
+# ============================================================================
+groups:
+  - name: ai-plm-availability
+    rules:
+      - alert: AiPlmInstanceDown
+        expr: up{job="ai-plm"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "AI-PLM 实例不可达（{{ $labels.instance }}）"
+          description: |
+            Prometheus 连续 2 分钟无法抓取 /actuator/prometheus。
+            手机能打开页面但这里报 down，说明只是指标端点问题（如 management 端口改了）；
+            页面也打不开则是进程或网络问题。
+
+      - alert: AiPlmHigh5xxRate
+        expr: |
+          sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+          /
+          clamp_min(sum(rate(http_server_requests_seconds_count[5m])), 0.001)
+          > 0.02
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "5xx 比例超过 2%（当前 {{ $value | humanizePercentage }}）"
+          description: |
+            2% 的依据：单用户重试能容忍的边界。超过它，批量操作会成片失败。
+            注意本项目 HTTP 状态码**恒为 200**（错误放在 body.code），
+            所以 5xx 只覆盖"框架层异常"（序列化失败、超时、连接池耗尽）。
+            业务错误率要看转换任务失败数（下面的 AiPlmConversionFailureRate）。
+
+      - alert: AiPlmSlowP95
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_server_requests_seconds_bucket[5m]))
+          ) > 1.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "接口 p95 超过 1.5s（当前 {{ $value }}s）"
+          description: |
+            1.5s 的依据：BOM 列表 9600 行时中位 748ms（docs/17 E8 实测），
+            p95 给到 2 倍余量。持续超过说明 N+1 或连接池在恶化。
+            排查起点：/actuator/metrics/http.server.requests?tag=uri:...
+
+      - alert: AiPlmDbPoolSaturated
+        expr: hikaricp_connections_active / hikaricp_connections_max > 0.9
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "数据库连接池使用率 >90%"
+          description: |
+            连接池打满时请求会在获取连接处排队，表现为"全站变慢"而 CPU 不高。
+            常见原因：长事务（导入）、连接泄漏（未关闭的流）、max-pool 配得过小。
+
+  - name: ai-plm-async
+    rules:
+      - alert: AiPlmConversionQueueStalled
+        expr: plm_conversion_oldest_pending_seconds > 600
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "转换队列停摆：最老待处理任务已等 {{ $value }} 秒"
+          description: |
+            这是本项目最重要的业务告警。它意味着"用户上传了文件，但预览永远不出来"，
+            而进程健康、接口正常、页面不报错 —— 没有这条规则，只能等用户投诉。
+            排查顺序：① /api/cluster/locks 看 job:conversion:drain 是否被死实例占着；
+            ② plm.job.conversion.enabled 是否被关掉；③ 日志 grep "处理转换队列时发生外层异常"。
+            阈值 600s 的依据：轮询间隔 5s，正常最坏延迟应在 10s 量级；10 分钟已是 60 倍。
+
+      - alert: AiPlmConversionBacklog
+        expr: plm_conversion_jobs{state="PENDING"} > 200
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "转换队列积压 {{ $value }} 个（待处理）"
+          description: |
+            200 的依据：单批 20 个 × 最大 20 轮 = 400/次触发的处理能力，
+            持续超过 200 说明消费速度跟不上上传速度（或单任务耗时变长，如大装配体）。
+
+      - alert: AiPlmConversionFailureRate
+        expr: |
+          sum(plm_conversion_jobs{state="FAILED"})
+          /
+          clamp_min(sum(plm_conversion_jobs), 1) > 0.2
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "转换失败占比 {{ $value | humanizePercentage }}"
+          description: |
+            失败率高通常是插件/转换器配置问题（LibreOffice 缺失、字体缺失），
+            或上传了一批不支持格式的文件。看 /api/files/conversions/stats 的 unsupported 计数区分。
+
+      - alert: AiPlmJobLockExpired
+        expr: plm_cluster_lock_expired == 1
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "周期任务租约长期无人持有：{{ $labels.lock }}"
+          description: |
+            锁过期 30 分钟仍无人持有，说明该周期任务没有实例在跑。
+            常见原因：所有实例都把 plm.job.*.enabled 关成了 false；
+            或 Flyway 没跑到 V1_42（表存在但实例用的是旧 jar）。
+            注意：租约过期本身是正常的（任务有间隔），持续 30 分钟才是问题。
+
+  - name: ai-plm-jvm
+    rules:
+      - alert: AiPlmHeapHigh
+        expr: |
+          sum(jvm_memory_used_bytes{area="heap"})
+          /
+          clamp_min(sum(jvm_memory_max_bytes{area="heap"}), 1) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "堆内存使用率 >90%（当前 {{ $value | humanizePercentage }}）"
+          description: |
+            本项目内存敏感点：大文件上传（流式，正常不占堆）、PDF 光栅化、Excel 导入（POI 全量在堆）。
+            持续 >90% 且 GC 后不回落，基本就是 OOM 前兆。
+
+      - alert: AiPlmGcPauseHigh
+        expr: rate(jvm_gc_pause_seconds_sum[5m]) / clamp_min(rate(jvm_gc_pause_seconds_count[5m]), 0.001) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "平均 GC 停顿 >500ms"
+          description: |
+            平均停顿超过 500ms 说明堆设置或对象分配率有问题（典型：一次导入把堆塞满）。
+            先看 jvm_gc_pause_seconds_max 确认是否有个别超长停顿。

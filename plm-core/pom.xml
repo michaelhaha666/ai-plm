@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.aiplm</groupId>
+        <artifactId>ai-plm</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>plm-core</artifactId>
+    <name>plm-core</name>
+    <description>持久层与业务层：实体 / Mapper / Service。不含任何 HTTP 依赖</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.aiplm</groupId>
+            <artifactId>plm-common</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-jsqlparser</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- 对象存储（S3 协议）：实现 StorageService 的第二个介质，让多实例共享附件成为可能。
+             ★ 它**不是**可选的运行时依赖：StorageRegistry 会在启动期扫描所有实现，
+               缺了它 plm.storage.type=s3 会直接启动失败（这是有意的 fail-fast，
+               而不是"起来之后上传才报错"）。 -->
+        <dependency>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+        </dependency>
+
+        <!-- 口令散列。只引 spring-security-crypto 这一个工具 jar，
+             不引 spring-boot-starter-security —— 后者会带来一整套过滤器链与默认登录页，
+             与本项目"自己写 JWT 过滤器、HTTP 状态码恒 200"的设计冲突。 -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+        </dependency>
+
+        <!-- IBA 的 value_json 需要序列化 JSON；Boot 侧通过 starter-web 间接带上，
+             但 plm-core 不该依赖 web 层，所以显式声明。 -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+
+        <!-- Excel 读写（多级 BOM 导入导出）。
+             放在 plm-core 而不是 plm-web：解析出来的是一张行表，
+             "哪一列对应哪个字段"由 sys_import_template 决定 ——
+             这是业务逻辑，属于 core。plm-web 只负责把上传流递进来。
+             用 poi-ooxml-lite 的语义：只要 xlsx，不要 xls/doc。 -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+        </dependency>
+
+        <!-- PDFBox（水印渲染 + PDF 预览光栅化）。
+             放在 core 的理由同 POI：水印"画什么内容"由策略数据决定，
+             "怎么画"是 core 的渲染逻辑；plm-web 只是把字节流转出去。
+             fontbox / pdfbox-io 由其 pom 传递引入，不显式声明 ——
+             显式声明的传递依赖会在 PDFBox 升级时变成"版本对不上"的坑。 -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>${pdfbox.version}</version>
+        </dependency>
+    </dependencies>
+</project>

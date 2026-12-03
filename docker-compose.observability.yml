@@ -1,0 +1,86 @@
+# ============================================================================
+# 可观测性叠加层 —— Prometheus + Grafana
+#
+#   docker compose -f docker-compose.prod.yml -f docker-compose.observability.yml \
+#                  --env-file .env.production up -d
+#
+# 只监听回环地址：Grafana 与 Prometheus 都**不直接暴露到公网**。
+#   落地方式有两种，按客户环境选一种（docs/24 §3）：
+#     ① SSH 隧道：ssh -L 3000:127.0.0.1:3000 ops@host
+#     ② 由 nginx 加一个需要认证的 location 反代（需要额外的 basic-auth 或 SSO）
+#   默认给 ①：把一个无认证的 Grafana 摆到公网，等于把"系统内部结构与错误率"公开。
+#
+# 数据保留：15 天。依据是"一个迭代周期 + 一次故障复盘"，
+# 再长会让单机磁盘以每月 ~2GB 的速度增长（按 15s 抓取、~1500 序列估算）。
+# ============================================================================
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      # 关闭"自动重载配置"以外的一切远程写入能力：本编排里没有远端存储。
+      - --web.enable-lifecycle
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - plm_prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:${PLM_PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      alertmanager:
+        condition: service_started
+      app:
+        condition: service_healthy
+
+  # ---------------- 告警通道（E34 补） ----------------
+  # 配置文件是**渲染产物**：deploy/alertmanager/alertmanager.yml
+  #   由 tools/render_alertmanager.py 从 .tmpl + 环境变量生成，已被 .gitignore 排除
+  #   （里面有 SMTP 密码，绝不能进版本库）。
+  # 启动前必须先渲染，否则挂载失败（docker 会把不存在的宿主机文件当成目录）。
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./deploy/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - plm_alertmanager_data:/alertmanager
+    ports:
+      # 只绑回环：AM 的 UI 能看告警列表与静默，和 Grafana 一样走 SSH 隧道访问。
+      - "127.0.0.1:${PLM_ALERTMANAGER_PORT:-9093}:9093"
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${PLM_GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${PLM_GRAFANA_PASSWORD}
+      # 关掉匿名访问：默认就是关的，显式写出来防止有人在镜像里改过默认值
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # 关掉"版本检查"与"使用统计"：客户内网环境通常无外网出口，
+      # 开着只会在日志里刷连接失败，掩盖真正的错误。
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      # 子路径部署时用（通过 nginx 反代 /grafana）：PLM_GRAFANA_ROOT_URL=https://plm.example.com/grafana/
+      GF_SERVER_ROOT_URL: ${PLM_GRAFANA_ROOT_URL:-http://localhost:3000/}
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - plm_grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${PLM_GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  plm_prometheus_data:
+    name: ai_plm_prometheus_data
+  plm_grafana_data:
+    name: ai_plm_grafana_data
+  plm_alertmanager_data:
+    name: ai_plm_alertmanager_data

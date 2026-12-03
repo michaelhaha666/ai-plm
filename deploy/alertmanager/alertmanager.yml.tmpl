@@ -1,0 +1,65 @@
+# ============================================================================
+# Alertmanager 配置模板 —— 由 tools/render_alertmanager.py 渲染后使用
+#
+#   MYSQL_ROOT_PASSWORD=... python tools/render_alertmanager.py            # 渲染
+#   python tools/render_alertmanager.py --check                            # 只校验
+#
+# ★ 为什么用模板而不是直接写配置 + 环境变量展开：
+#   Alertmanager 的 email_configs / webhook_configs 是**列表**，
+#   而「这个通道用户到底配没配」是个**布尔**：没配 SMTP 却挂了一个 to: "" 的
+#   email receiver，配置文件直接校验失败，Alertmanager 起不来 ——
+#   一个"可选的告警通道"把整个监控层拖挂，这是最不划算的故障。
+#   所以由渲染脚本按 env 决定"挂不挂"，没配就退化成黑洞 receiver。
+#
+# ★ 为什么只支持「邮件 + 通用 Webhook」而不是企微/钉钉原生适配：
+#   企微/钉钉机器人的 payload 与 Alertmanager 的标准信封不一样，
+#   官方做法是再挂一层转换服务（prometheus-webhook-dingtalk 之类）。
+#   但客户是内网环境、镜像来源受控，多一个镜像就多一份引入与维护成本。
+#   因此主通道用邮件（原生支持、零依赖），
+#   Webhook 作为**通用口子**留给客户已有的告警网关去转企微/钉钉/短信。
+#   这个取舍要写在文档里，别让运维以为是漏做。
+# ============================================================================
+global:
+  resolve_timeout: 5m
+  # 以下四项由渲染脚本按环境变量填充；未启用邮件通道时整段保留但不生效
+  smtp_smarthost: '__PLM_SMTP_HOST__'
+  smtp_from: '__PLM_SMTP_FROM__'
+  smtp_auth_username: '__PLM_SMTP_USER__'
+  smtp_auth_password: '__PLM_SMTP_PASSWORD__'
+  smtp_require_tls: __PLM_SMTP_TLS__
+
+route:
+  # 默认黑洞：没配任何通道时告警仍被接收（可在 AM UI 里看到），只是不外发。
+  # 这样"告警系统坏了"和"没配通道"是两种可区分的状态。
+  receiver: 'blackhole'
+  group_by: ['alertname', 'severity']
+  # 30s 等待窗口：让同一批抖动合并成一条，而不是一分钟内连发十条
+  group_wait: 30s
+  group_interval: 5m
+  # 12h 重发：未恢复的告警一天提醒两次。太频繁会让人学会忽略告警
+  repeat_interval: 12h
+  routes:
+    - matchers: ['severity="critical"']
+      receiver: 'ops-critical'
+      # critical 不等 30s，10s 就发；2h 重发一次
+      group_wait: 10s
+      repeat_interval: 2h
+    - matchers: ['severity="warning"']
+      receiver: 'ops-warning'
+
+# 抑制：同一条告警已经报 critical 了，就不再发它的 warning，避免双份噪音
+inhibit_rules:
+  - source_matchers: ['severity="critical"']
+    target_matchers: ['severity="warning"']
+    equal: ['alertname', 'instance']
+
+receivers:
+  # 黑洞：合法但什么都不做。Alertmanager 要求 receiver 必须存在，
+  # 这是官方推荐的"占位"写法，不要给它配任何通知渠道。
+  - name: 'blackhole'
+
+  - name: 'ops-critical'
+__RECEIVER_CRITICAL__
+
+  - name: 'ops-warning'
+__RECEIVER_WARNING__

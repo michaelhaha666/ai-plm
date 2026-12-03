@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.16</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.aiplm</groupId>
+    <artifactId>ai-plm</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <name>AI_PLM</name>
+    <description>AI_PLM —— 自研，面向离散制造的产品生命周期管理（PDM/PLM）</description>
+
+    <!--
+      模块划分的依据（不是随手拆的）：
+        plm-common  通用契约：统一响应体 / 分页 / 异常 / 基础实体。零业务、零 DB 依赖
+        plm-core    JDBC 层 + 业务层：实体、Mapper、Service。所有业务逻辑只在这里
+        plm-web     HTTP 层：Controller、全局异常处理、启动类、配置。可执行 jar
+        （预留）plm-mcp  P5 阶段的 AI 助手，依赖 plm-core 而不依赖 plm-web —— 这是
+                    现在拆模块的主要原因：MCP 端点不该拖着 web 层一起走
+    -->
+
+    <modules>
+        <module>plm-common</module>
+        <module>plm-core</module>
+        <module>plm-web</module>
+    </modules>
+
+    <properties>
+        <java.version>21</java.version>
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <!-- 与"官方 MCP starter"兼容的版本线：spring-ai-starter-mcp-server-webmvc 1.1.x 需要 Boot 3.4+，
+             Boot 3.5.16 是当前 3.5 线最新补丁。PLM 无历史代码，现在定版本成本为零。 -->
+        <mybatis-plus.version>3.5.17</mybatis-plus.version>
+
+        <!-- JWT：Boot 的 dependencyManagement 不管 jjwt，必须自己定版本。
+             拆成 api / impl / jackson 三件是有意的：只有 api 是编译期依赖，
+             impl 与 jackson 是运行期实现，这样升级签名算法不会波及业务代码。 -->
+        <jjwt.version>0.12.7</jjwt.version>
+
+        <!-- Apache POI：多级 BOM 的 Excel 导入导出（P2）。
+             选 POI 而不是 EasyExcel 的理由：本项目的导入要按 **Excel 列字母**
+             （sys_import_template.columns_json 里的 "col":"A"）取值，
+             这是"列映射全数据化"的前提；EasyExcel 的模型是"注解绑字段"，
+             列位置与字段的对应关系编译期就固化了，客户改模板就得改代码。
+             POI 是命令式 API，正好匹配"模板说 A 列是 clsCode，就去读 A 列"。
+             poi-ooxml-lite 只有 xlsx 所需的 ooxml-schemas 子集，比全量小得多。 -->
+        <poi.version>5.4.0</poi.version>
+
+        <!-- PDFBox：水印叠加与 PDF 光栅化预览。
+             选它而不是自己写 PDF 解析：水印必须是"页面内容的一部分"
+             （截图/另存都带着），这要求真正修改 PDF 内容流。
+             3.0.4 是本机离线仓库里已有的版本（pdfbox + fontbox + pdfbox-io 齐全）。 -->
+        <pdfbox.version>3.0.4</pdfbox.version>
+
+        <!-- MinIO Java SDK：S3 协议客户端（对象存储）。
+             选 MinIO SDK 而非 AWS SDK v2 的理由：本项目对接的是自建 MinIO 与
+             客户侧 S3 兼容存储，MinIO SDK 只依赖 okhttp，jar 体积与传递依赖都少一个量级；
+             而 AWS SDK 会拖进 netty / 大量服务模块，构建时间翻倍。
+             它实现的是 S3 v4 签名，对 AWS S3、阿里 OSS(S3 兼容)、华为 OBS(S3 兼容) 同样适用。 -->
+        <minio.version>8.5.17</minio.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <!-- MyBatis-Plus 3.5.9 起 JSqlParser 被拆出，分页插件必须显式引入，否则启动即 NoClassDefFoundError -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-jsqlparser</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <!-- 只有注解，不带任何运行期实现。给 plm-common 用，好让基础实体标 @TableField 而不引入整套 ORM -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-annotation</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.aiplm</groupId>
+                <artifactId>plm-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.aiplm</groupId>
+                <artifactId>plm-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- 对象存储客户端。版本由父 pom 统一钉住，避免 core 与后续模块各写一份 -->
+            <dependency>
+                <groupId>io.minio</groupId>
+                <artifactId>minio</artifactId>
+                <version>${minio.version}</version>
+            </dependency>
+
+            <!-- JWT 三件套。注意 jjwt-jackson 需要 jackson-databind，由 Boot 提供 -->
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-api</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-impl</artifactId>
+                <version>${jjwt.version}</version>
+                <scope>runtime</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-jackson</artifactId>
+                <version>${jjwt.version}</version>
+                <scope>runtime</scope>
+            </dependency>
+
+            <!-- Excel 读写。exclusions 掉的三个是 poi-ooxml-lite 为了兼容旧 doc/xls
+                 拖进来的可选件，本项目只读 xlsx，留着只会增大 jar 与漏洞扫描噪音。 -->
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi-ooxml</artifactId>
+                <version>${poi.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>org.apache.logging.log4j</groupId>
+                        <artifactId>log4j-api</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
+            <!-- POI 5.4.0 的 pom 里写的是 commons-codec 1.18.0，本机离线仓库只到 1.17.2。
+                 显式钉住 1.17.2 而不是去联网抓：POI 只用到它的 Hex/DigestUtils/Base64，
+                 1.17 → 1.18 无对外 API 变化（1.18 主要是内部与 TFM 声明调整）。
+                 钉住的另一个好处是版本号在本文件里看得见 —— 否则它会随 POI 升级悄悄跳。
+                 将来要升 POI 时，记得同时确认这一行。 -->
+            <dependency>
+                <groupId>commons-codec</groupId>
+                <artifactId>commons-codec</artifactId>
+                <version>1.17.2</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <!-- Spring MVC 的参数名解析依赖 -parameters，缺了会报
+                         "Name for argument of type [java.lang.String] not specified" -->
+                    <compilerArgs>
+                        <arg>-parameters</arg>
+                    </compilerArgs>
+                    <!-- 显式声明 Lombok 处理器路径。不声明也能编过（javac 会从 classpath 里找），
+                         但每次编译都会刷一段"注解处理器未经请求"的警告，且处理器行为随 classpath 漂移 -->
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

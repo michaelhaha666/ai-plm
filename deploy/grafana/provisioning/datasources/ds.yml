@@ -1,0 +1,14 @@
+apiVersion: 1
+
+# 固定 uid 是为了让 dashboard JSON 里的 datasource 引用稳定。
+# 用"名字"引用时，Grafana 会在导入时要求重新选数据源；
+# 用 uid 引用则可以"装好即用"，这对客户现场的运维很关键。
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    jsonData:
+      timeInterval: 15s

@@ -1,0 +1,15 @@
+# 构建上下文绝不携带凭证、运行数据或本地构建产物。
+.git
+.github
+.claude
+.workbuddy
+.tmp
+_refs
+var
+target
+**/target
+plm-ui/node_modules
+plm-ui/dist
+.env
+.env.*
+*.log

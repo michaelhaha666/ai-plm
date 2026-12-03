@@ -1,0 +1,17 @@
+apiVersion: 1
+
+# 从磁盘目录加载看板：改 JSON 后 10 秒内自动生效，不需要重启 Grafana。
+# allowUiUpdates=false 是有意的：让"看板定义"只有版本库这一个来源。
+# 允许 UI 改会分叉出两份真相（库里一份、磁盘一份），
+# 下次重启又以磁盘为准 —— 运维改了半天的面板会静默消失。
+providers:
+  - name: ai-plm
+    orgId: 1
+    folder: AI-PLM
+    type: file
+    disableDeletion: false
+    allowUiUpdates: false
+    updateIntervalSeconds: 10
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

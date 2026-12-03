@@ -1,0 +1,32 @@
+# ============================================================================
+# HTTPS 叠加层 —— 对外交付的**硬要求**
+#
+#   1) 生成/放置证书：
+#        bash tools/gen-selfsigned-cert.sh plm.example.com    # 自签（内网/试点）
+#        或把 CA 签发的 fullchain.pem / privkey.pem 放进 deploy/certs/
+#   2) 启动：
+#        docker compose -f docker-compose.prod.yml -f docker-compose.tls.yml \
+#                       --env-file .env.production up -d
+#
+# 为什么用叠加层而不是把 443 写进 prod：
+#   没有证书时 nginx 会**启动失败**（ssl_certificate 指向不存在的文件）。
+#   把 TLS 写进基础编排，等于"没有证书就无法部署"，包括内网回环调试。
+#   叠加层让"要不要 TLS"变成部署时的显式选择，而不是改配置。
+#
+# ★ 80 端口在本层里**只做跳转**：原 http server 被替换为 301 → https。
+#   这是浏览器侧的安全默认值；HSTS 一旦下发，浏览器会记住 6 个月（includeSubDomains），
+#   所以先在测试域名上验证再上生产域名。
+# ============================================================================
+services:
+  web:
+    # ★ !override 是必需的：compose 对 ports/volumes 是**追加**语义，
+    #   不加这个标记会变成"8080→80 和 80→80 同时存在"，
+    #   于是 HTTP 仍然在 8080 上明文可用 —— TLS 看起来启用了，实际绕得过去。
+    ports: !override
+      - "${PLM_HTTPS_PORT:-443}:443"
+      # 80 保留：ACME http-01 挑战需要它，且老书签要能跳过去。
+      - "${PLM_HTTP_PORT:-80}:80"
+    volumes: !override
+      - ./plm-ui/deploy/nginx-tls.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/certs:/etc/nginx/certs:ro
+      - ./deploy/acme:/var/www/acme:ro
