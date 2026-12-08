@@ -74,8 +74,17 @@ public class OpenAiCompatibleLlmProvider implements LlmProviderSpi {
             throw new LlmCallException("请求序列化失败：" + e.getMessage(), e);
         }
 
+        URI endpoint;
+        try {
+            endpoint = URI.create(stripSlash(baseUrl) + "/chat/completions");
+        } catch (IllegalArgumentException e) {
+            throw new LlmCallException("模型 " + ep.pluginCode() + " 的 baseUrl 不是合法 URL：" + baseUrl, e);
+        }
+        // 拒绝把云元数据服务当模型地址（SSRF）；内网私有地址不受影响，见 EndpointGuard 注释
+        EndpointGuard.assertAllowed(endpoint);
+
         HttpRequest httpReq = HttpRequest.newBuilder()
-                .uri(URI.create(stripSlash(baseUrl) + "/chat/completions"))
+                .uri(endpoint)
                 .timeout(Duration.ofMillis(timeoutMs))
                 .header("Content-Type", "application/json")
                 .header("Authorization", "Bearer " + ep.apiKey())
