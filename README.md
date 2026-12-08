@@ -7,6 +7,14 @@ AI 参与方式是原生的：录入、整理、检索、起草、解释默认�
 JDK 21 · Spring Boot 3.5 · MyBatis-Plus · Flyway · MySQL 8 · Vue 3 + Element Plus。
 许可证见 [LICENSE](LICENSE)（Apache-2.0）。
 
+> **English** — An AI-native PLM reference implementation for discrete manufacturing, covering
+> parts, BOM, engineering change, routing and controlled documents. Data entry, cleanup, search,
+> drafting and explanation are handled by AI by default; humans make judgement calls and sign off.
+> Writes are graded by autonomy level, with publication / change-approval / permission changes held
+> for human confirmation. Deployable and extensible — a working base, not a demo shell.
+> Stack: JDK 21 · Spring Boot 3.5 · MyBatis-Plus · Flyway · MySQL 8 · Vue 3 + Element Plus.
+> Licensed under Apache-2.0.
+
 ## 界面预览
 
 > 以下截图取自本仓库代码 + 自带演示数据（13 个物料 / 5 棵 BOM），未经修图。
@@ -192,6 +200,7 @@ deploy/       容器化部署素材
 | [docs/quickstart.md](docs/quickstart.md) | 15 分钟上手：建物料 → 发布 → 搭 BOM → 发起变更 → 建文档，附常见拦截码速查 |
 | [docs/architecture.md](docs/architecture.md) | 模块结构、认证与白名单、96 张表的分域、两层权限模型、接口分域 |
 | [docs/deployment.md](docs/deployment.md) | 本机开发 / 单机生产 / 可选能力叠加（TLS、对象存储、监控、备份）与排障 |
+| [docs/deploy-aliyun.md](docs/deploy-aliyun.md) | 部署到阿里云挂公网 Demo：选型与内存下限、安全组、镜像加速、备案、演示态加固 |
 | [docs/development.md](docs/development.md) | 新增业务域的完整链路：迁移 → 实体 → Mapper → Service → Controller → 前端注册 → 权限 |
 | [docs/README.md](docs/README.md) | 文档索引；源码注释里的 `docs/NN` 指内网文档编号，那里有主题对照表 |
 
@@ -199,7 +208,7 @@ deploy/       容器化部署素材
 
 **周大圣** · FDE 工程师 · 20 年 IT 从业
 
-制造业 AI 落地一线，做过离散制造场景下的 PLM / APS / 企业知识库 / 智能客服系统的完整落地。
+制造业 AI 落地一线，做过离散制造场景下 PLM / APS / QMS / MES / 企业知识库 / 智能客服系统的完整落地。
 本项目的立场是：**PLM 的成本不该是录入，AI 应该把录入、整理、检索、起草都接过去，人只判断和签字。**
 
 如果你需要的不只是代码：
