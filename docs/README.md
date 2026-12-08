@@ -25,6 +25,7 @@
 | [quickstart.md](quickstart.md) | 五步上手（建物料 → 发布 → 搭 BOM → 发起变更 → 建文档），每条命令在空库上实跑过；附 8 个拦截码的含义与处置 |
 | [architecture.md](architecture.md) | 模块结构、请求链路与认证、数据模型、权限模型、运行时要点、接口分域、已知限制 |
 | [deployment.md](deployment.md) | 三种部署形态、环境变量、备份恢复、健康检查与排障；未实测的项已明确标注 |
+| [deploy-aliyun.md](deploy-aliyun.md) | 部署到阿里云（公网 Demo / 单机生产）：选型与内存下限、安全组、镜像加速、备案、演示态加固、不装 Docker 的退路 |
 | [development.md](development.md) | 新增业务域的完整链路与验收自查表、常见坑 |
 
 仓库根目录另有三份：
