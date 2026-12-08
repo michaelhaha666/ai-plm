@@ -9,7 +9,7 @@ import vue from '@vitejs/plugin-vue'
 // ★ 本机注意：18082 常被**生产栈容器**（ai-plm-web-1）占着，而容器库是旧的（V1_64）。
 //   不设 PLM_API_TARGET 直接 `npm run dev`，页面打的就是容器 —— 新表相关页面会报
 //   "系统内部错误"、列表空，看着像功能坏了（docs/20 坑 161）。开发时固定指开发后端：
-//     PLM_API_TARGET=http://127.0.0.1:118082 npm run dev
+//     PLM_API_TARGET=http://127.0.0.1:18082 npm run dev
 export default defineConfig({
   plugins: [vue()],
   resolve: {
