@@ -153,3 +153,7 @@ deploy/       容器化部署素材
 ## 许可证
 
 Apache License 2.0，全文见 [LICENSE](LICENSE)。
+
+Copyright 2026 AI_PLM contributors
+
+二次分发时请保留本文件的版权与许可声明；若修改过源码，在文件头注明改动即可（Apache-2.0 §4）。
