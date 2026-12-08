@@ -1,0 +1,43 @@
+name: Bug 报告
+description: 跑不通、报错、结果不对
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提之前先确认：`curl http://127.0.0.1:18082/actuator/health` 是否返回 `UP`。
+        本项目 HTTP 状态码恒为 200，**成败看响应体里的 `code`** —— 贴报错请贴完整 JSON。
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / 提交
+      description: 仓库的 commit 或 tag
+      placeholder: 例如 672ad0e
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 出问题的域
+      options: [安装与启动, 数据库迁移, 物料与版本, BOM, 变更, 文档与文件, 权限, AI 能力, 前端界面, 其他]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. ...
+        2. ...
+        期望：...
+        实际：...
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 证据
+      description: 完整的响应 JSON、后端日志片段（含 traceId）、或截图
+    validations:
+      required: true

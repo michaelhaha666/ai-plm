@@ -1,0 +1,23 @@
+name: 功能需求
+description: 缺什么能力、哪个流程不好用
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 你的场景
+      description: 什么行业、什么规模、现在这件事是怎么做的（Excel？别的系统？）
+    validations:
+      required: true
+  - type: textarea
+    id: expect
+    attributes:
+      label: 你希望系统怎么做
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: 为什么现有做法不行
+      description: 这一条比"希望加个功能"有用得多
