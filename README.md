@@ -7,6 +7,26 @@ AI 参与方式是原生的：录入、整理、检索、起草、解释默认�
 JDK 21 · Spring Boot 3.5 · MyBatis-Plus · Flyway · MySQL 8 · Vue 3 + Element Plus。
 许可证见 [LICENSE](LICENSE)（Apache-2.0）。
 
+## 界面预览
+
+> 以下截图取自本仓库代码 + 自带演示数据（13 个物料 / 5 棵 BOM），未经修图。
+
+**企业看板** —— 物料总数、BOM 发布率、变更积压、按日趋势、状态与类别分布
+
+<img src="docs/images/dashboard.png" width="900" alt="企业看板">
+
+**物料主数据** —— 编码按类型策略自动取号，状态、版本、检出一屏可见
+
+<img src="docs/images/parts-list.png" width="900" alt="物料主数据">
+
+**物料详情** —— 属性、版本历史、AI 分类建议（右侧「给建议」由 AI 从已有分类里挑，采纳后写回）
+
+<img src="docs/images/part-detail.png" width="900" alt="物料详情">
+
+**BOM 结构** —— 设计 BOM 与制造 BOM 是两棵独立结构，改一棵不动另一棵；已发布结构要改须走变更单
+
+<img src="docs/images/bom-structure.png" width="900" alt="BOM 结构">
+
 ## 环境要求
 
 | 组件 | 版本 | 备注 |
@@ -62,6 +82,29 @@ curl http://127.0.0.1:18082/actuator/health
 # {"status":"UP","groups":["liveness","readiness"]}
 ```
 
+> ### ⚠️ 只在本机开发用：默认 profile 是 `dev`，带身份旁路
+>
+> `application.yml` 里 `spring.profiles.active` 默认是 **`dev`**，而 `application-dev.yml` 里
+> `plm.security.dev-header-auth: true` —— 意思是**任何请求只要带一个 `X-User-Id` 头，就能以该用户身份操作**，
+> 不需要登录、不需要令牌。实测确认：
+>
+> ```bash
+> curl "http://127.0.0.1:18082/api/parts?page=1&size=2" -H "X-User-Id: 12001"
+> # {"code":0,"message":"ok","data":{"total":13,...}}    ← 未登录却拿到了数据
+> curl "http://127.0.0.1:18082/api/parts?page=1&size=2"
+> # {"code":70001,"message":"未登录或登录已失效"}
+> ```
+>
+> 这个开关的存在是为了开发期调接口方便，**它只允许在 dev profile 下为 true**（非 dev 时应用会拒绝启动），
+> 所以它不会被误带上生产。但**只要你把服务暴露到本机以外（局域网、公网、云主机），就必须先换 profile**：
+>
+> ```bash
+> java -jar plm-web/target/ai-plm.jar --spring.profiles.active=prod --server.port=18082
+> ```
+>
+> 并且按 [docs/deployment.md](docs/deployment.md) 配好 `PLM_DB_*`、`PLM_SECURITY_JWT_SECRET`、`PLM_SECRET_KEY`。
+> **不要用 `dev` profile 上线** —— 那等于没有认证。
+
 **3. 起前端**
 
 ```bash
@@ -116,8 +159,13 @@ openssl rand -base64 32
 > 租户里**一条 ACL 都没有**时，不再默认放行，而是全部拒绝。
 
 种子数据已在 `CONTAINER/0` 上给三个演示账号配好授权（admin=255 / engineer=203 / viewer=1），
-所以开箱即用。但**新建租户必须先配 CONTAINER 授权**，否则该租户下所有人都没有权限 ——
-这是「默认拒绝」的正确表现，不是故障。
+所以开箱即用。
+
+> **当前版本只有单租户。** `TenantContext` 的兜底值是常量 `1`，仓库里**没有**租户管理界面或接口，
+> `sys_tenant` 只有一行种子数据。所以你不需要为「新建租户」做任何配置。
+> 如果你自己要加租户功能，记得在**创建租户的同一个事务里**给创建者写一条
+> `sys_acl_entry(tenant_id, 'CONTAINER', 0, 'USER', 创建者id, 255)` ——
+> 否则新租户下所有人都会被默认拒绝，看起来像"登录了但什么都点不动"。
 
 ## 导入与 AI
 
@@ -149,20 +197,27 @@ deploy/       容器化部署素材
 
 ## 关于作者
 
-**michaelhuah666** · <https://github.com/michaelhuah666>
+**周大圣** · FDE 工程师 · 20 年 IT 从业
 
-制造业 AI 落地工程师，做过离散制造场景下的 PLM / APS / 知识库 / 智能客服系统的落地。
+制造业 AI 落地一线，做过离散制造场景下的 PLM / APS / 企业知识库 / 智能客服系统的完整落地。
 本项目的立场是：**PLM 的成本不该是录入，AI 应该把录入、整理、检索、起草都接过去，人只判断和签字。**
 
 如果你需要的不只是代码：
 
 | 需要什么 | 怎么联系 |
 |---|---|
-| 私有化部署 / ERP 对接 / 二次开发 | 提 [Issue](https://github.com/michaelhuah666/ai-plm/issues) 说明场景，或见 [AUTHORS](AUTHORS.md) |
-| FDE 培训（面向制造业的 AI 落地方法与本项目代码走读） | 同上 |
-| 企业智能体定制（把 AI 接进你已有的系统，而不是换一套系统） | 同上 |
+| PLM / APS 私有化部署、U9 / Oracle ERP 对接、二次开发 | 微信 `dsai812`，或提 [Issue](https://github.com/michaelhaha666/ai-plm/issues) 说明场景 |
+| FDE 培训 / 咨询（制造业 AI 落地路径 + 本项目代码走读） | 同上 |
+| 企业智能体定制（把 AI 接进你已有的 ERP / MES / 钉钉 / 企微） | 同上 |
 
-Bug 与功能建议请走 **Issues**（公开可检索，别人也能受益）。作者与联系方式详见 [AUTHORS.md](AUTHORS.md)。
+| 渠道 | 地址 |
+|---|---|
+| 邮箱 | michaelhaha666@gmail.com |
+| 微信 | `dsai812`（加好友请说明来意） |
+| GitHub | [@michaelhaha666](https://github.com/michaelhaha666) |
+
+Bug 与功能建议请走 **Issues**（公开可检索，别人也能受益）；安全漏洞请直接发邮件，不要开公开 Issue。
+完整服务清单与联系说明见 [AUTHORS.md](AUTHORS.md)。
 
 ## 已知限制
 

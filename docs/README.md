@@ -27,6 +27,16 @@
 | [deployment.md](deployment.md) | 三种部署形态、环境变量、备份恢复、健康检查与排障；未实测的项已明确标注 |
 | [development.md](development.md) | 新增业务域的完整链路与验收自查表、常见坑 |
 
+仓库根目录另有三份：
+
+| 文件 | 内容 |
+|---|---|
+| [../SECURITY.md](../SECURITY.md) | 漏洞报告渠道、安全默认值清单（哪些上线前必须改）、已知安全边界 |
+| [../CONTRIBUTING.md](../CONTRIBUTING.md) | 提 Issue / PR 的自查表、迁移文件规则、权限校验写法 |
+| [../CHANGELOG.md](../CHANGELOG.md) | 版本记录与已验证清单 |
+
+界面截图在 [images/](images/)（`dashboard.png` / `parts-list.png` / `part-detail.png` / `bom-structure.png`）。
+
 ## 待补
 
 | 文档 | 内容 | 为什么需要 |
