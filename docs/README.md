@@ -35,6 +35,7 @@
 | [../SECURITY.md](../SECURITY.md) | 漏洞报告渠道、安全默认值清单（哪些上线前必须改）、已知安全边界 |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | 提 Issue / PR 的自查表、迁移文件规则、权限校验写法 |
 | [../CHANGELOG.md](../CHANGELOG.md) | 版本记录与已验证清单 |
+| [../TIMELINE.md](../TIMELINE.md) | 开发时间线（191 次提交 / 13 个工作日），说明代码的形成过程 |
 
 界面截图在 [images/](images/)（`dashboard.png` / `parts-list.png` / `part-detail.png` / `bom-structure.png`）。
 
