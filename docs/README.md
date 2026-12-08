@@ -13,21 +13,22 @@
 | 异步执行、转换作业、任务 | [architecture](architecture.md) §6 |
 | 文件仓库（vault）、附件 | [architecture](architecture.md) §6 |
 | 前端模块、路由、侧栏 | [architecture](architecture.md) §2 |
-| 部署、容器、生产形态 | `deployment.md`（待补） |
-| 从零加一个新业务域 | `development.md`（待补） |
-| 15 分钟学会用 | `quickstart.md`（待补） |
-| 踩过的坑 | 不公开；对使用者有影响的已并入 [architecture](architecture.md) §8 |
+| 部署、容器、生产形态 | [deployment](deployment.md) |
+| 从零加一个新业务域 | [development](development.md) |
+| 15 分钟学会用 | [quickstart](quickstart.md) |
+| 踩过的坑 | 不公开；对使用者有影响的已并入 [architecture](architecture.md) §8、[quickstart](quickstart.md) §7 |
 
 ## 已发布
 
 | 文档 | 内容 |
 |---|---|
+| [quickstart.md](quickstart.md) | 五步上手（建物料 → 发布 → 搭 BOM → 发起变更 → 建文档），每条命令在空库上实跑过；附 8 个拦截码的含义与处置 |
 | [architecture.md](architecture.md) | 模块结构、请求链路与认证、数据模型、权限模型、运行时要点、接口分域、已知限制 |
+| [deployment.md](deployment.md) | 三种部署形态、环境变量、备份恢复、健康检查与排障；未实测的项已明确标注 |
+| [development.md](development.md) | 新增业务域的完整链路与验收自查表、常见坑 |
 
 ## 待补
 
 | 文档 | 内容 | 为什么需要 |
 |---|---|---|
-| `deployment.md` | 单机 compose → 生产形态、备份与恢复、监控 | 现在只有本地跑法，没有上线路径 |
-| `development.md` | 新增业务域的完整链路（表 → 实体 → 服务 → 控制器 → 前端注册） | 二次开发目前只能靠读代码 |
-| `quickstart.md` | 建物料 → 建 BOM → 发起变更 → 发布文档 | 系统能跑起来，但不知道下一步点什么 |
+| `process.md` | 工艺路线（路线 / 工序 / MBOM 转换）的使用与扩展 | 工艺域的入口多、闸门多，目前只能靠读代码 |

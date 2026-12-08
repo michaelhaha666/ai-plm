@@ -139,10 +139,30 @@ deploy/       容器化部署素材
 
 ## 文档
 
-- [docs/architecture.md](docs/architecture.md) —— 模块结构、认证与白名单、96 张表的分域、权限模型、接口分域
-- [docs/README.md](docs/README.md) —— 文档索引；源码注释里的 `docs/NN` 指内网文档编号，那里有主题对照表
+| 文档 | 内容 |
+|---|---|
+| [docs/quickstart.md](docs/quickstart.md) | 15 分钟上手：建物料 → 发布 → 搭 BOM → 发起变更 → 建文档，附常见拦截码速查 |
+| [docs/architecture.md](docs/architecture.md) | 模块结构、认证与白名单、96 张表的分域、两层权限模型、接口分域 |
+| [docs/deployment.md](docs/deployment.md) | 本机开发 / 单机生产 / 可选能力叠加（TLS、对象存储、监控、备份）与排障 |
+| [docs/development.md](docs/development.md) | 新增业务域的完整链路：迁移 → 实体 → Mapper → Service → Controller → 前端注册 → 权限 |
+| [docs/README.md](docs/README.md) | 文档索引；源码注释里的 `docs/NN` 指内网文档编号，那里有主题对照表 |
 
-部署、二次开发、快速上手三份还在补，索引里列了每份要解决什么问题。
+## 关于作者
+
+**michaelhuah666** · <https://github.com/michaelhuah666>
+
+制造业 AI 落地工程师，做过离散制造场景下的 PLM / APS / 知识库 / 智能客服系统的落地。
+本项目的立场是：**PLM 的成本不该是录入，AI 应该把录入、整理、检索、起草都接过去，人只判断和签字。**
+
+如果你需要的不只是代码：
+
+| 需要什么 | 怎么联系 |
+|---|---|
+| 私有化部署 / ERP 对接 / 二次开发 | 提 [Issue](https://github.com/michaelhuah666/ai-plm/issues) 说明场景，或见 [AUTHORS](AUTHORS.md) |
+| FDE 培训（面向制造业的 AI 落地方法与本项目代码走读） | 同上 |
+| 企业智能体定制（把 AI 接进你已有的系统，而不是换一套系统） | 同上 |
+
+Bug 与功能建议请走 **Issues**（公开可检索，别人也能受益）。作者与联系方式详见 [AUTHORS.md](AUTHORS.md)。
 
 ## 已知限制
 
