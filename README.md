@@ -211,21 +211,29 @@ deploy/       容器化部署素材
 制造业 AI 落地一线，做过离散制造场景下 PLM / APS / QMS / MES / 企业知识库 / 智能客服系统的完整落地。
 本项目的立场是：**PLM 的成本不该是录入，AI 应该把录入、整理、检索、起草都接过去，人只判断和签字。**
 
-如果你需要的不只是代码：
+如果你需要的不只是代码，**按你是谁走对应的入口** —— 不用先加微信也能拿到价值：
 
-| 需要什么 | 怎么联系 |
+| 你是 | 先做什么（免费、自助） | 要聊再走 |
+|---|---|---|
+| **个人 / 学习者**（学 FDE、想转制造业 AI 落地） | 直接读源码、[TIMELINE.md](TIMELINE.md) 与 [docs/](docs/README.md)；在仓库顶部 **Discussions** 提问 | 微信 `dsai812`，问学习路径与代码走读 |
+| **企业 IT / 运维 / 数字化负责人** | 看 [部署文档](docs/deployment.md)、[SECURITY.md](SECURITY.md)、[LICENSE](LICENSE)，确认能部署、能对接现有 ERP、许可能过法务 | 提 [Issue](https://github.com/michaelhaha666/ai-plm/issues) 写清公司 / 行业 / 现有系统，或发邮件（能转发归档，适合走内部流程） |
+| **要培训 / 咨询 / 定制** | 看下面的服务矩阵 | 微信 `dsai812`，一句话说明行业和现在卡在哪 |
+
+| 需要什么 | 我提供 |
 |---|---|
-| PLM / APS 私有化部署、U9 / Oracle ERP 对接、二次开发 | 微信 `dsai812`，或提 [Issue](https://github.com/michaelhaha666/ai-plm/issues) 说明场景 |
-| FDE 培训 / 咨询（制造业 AI 落地路径 + 本项目代码走读） | 同上 |
-| 企业智能体定制（把 AI 接进你已有的 ERP / MES / 钉钉 / 企微） | 同上 |
+| PLM / APS 私有化部署、U9 / Oracle ERP 对接、二次开发 | 内网单机或多实例部署、备份监控、上线陪跑 |
+| FDE 培训 / 咨询 | 制造业 AI 落地路径 + 本项目完整代码走读 |
+| 企业智能体定制 | 把 AI 接进你已有的 ERP / MES / 钉钉 / 企微，不要求换系统 |
 
-| 渠道 | 地址 |
-|---|---|
-| 邮箱 | michaelhaha666@gmail.com |
-| 微信 | `dsai812`（加好友请说明来意） |
-| GitHub | [@michaelhaha666](https://github.com/michaelhaha666) |
+| 渠道 | 地址 | 适合 |
+|---|---|---|
+| GitHub Discussions | 仓库顶部标签 | 学习提问、想法交流，不用加好友 |
+| Issues | [ai-plm/issues](https://github.com/michaelhaha666/ai-plm/issues) | Bug / 功能建议 / 部署场景，公开可检索 |
+| 邮箱 | michaelhaha666@gmail.com | 商务询盘、需求文档、安全漏洞（标题以 `[SECURITY]` 开头） |
+| 微信 | `dsai812`（加好友请说明来意） | 一对一、急事、培训与定制 |
+| 作者主页 | [@michaelhaha666](https://github.com/michaelhaha666) | 服务清单与全部入口汇总 |
 
-Bug 与功能建议请走 **Issues**（公开可检索，别人也能受益）；安全漏洞请直接发邮件，不要开公开 Issue。
+Bug 与功能建议走 **Issues**；安全漏洞**不要开公开 Issue**，直接发邮件。
 完整服务清单与联系说明见 [AUTHORS.md](AUTHORS.md)。
 
 ## 已知限制

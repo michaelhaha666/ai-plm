@@ -1,8 +1,14 @@
 blank_issues_enabled: false
 contact_links:
+  - name: 先看文档（多数问题看完就能自己解决）
+    url: https://github.com/michaelhaha666/ai-plm/blob/main/docs/quickstart.md
+    about: 快速上手、部署、二次开发三份文档从这里进；完整索引见 docs/README.md
+  - name: 部署与运维：先自己跑通
+    url: https://github.com/michaelhaha666/ai-plm/blob/main/docs/deployment.md
+    about: 三种部署形态、环境变量、备份恢复、健康检查与排障
+  - name: 学习 FDE / 代码走读怎么入手
+    url: https://github.com/michaelhaha666/ai-plm/blob/main/TIMELINE.md
+    about: 13 个工作日的逐日推进记录，配合 docs/ 与源码读；讨论请到仓库 Discussions 区
   - name: 商务合作 / 私有化部署 / 定制开发 / FDE 培训
     url: https://github.com/michaelhaha666
-    about: 不想公开聊的场景，直接到作者主页联系（邮箱与微信见 AUTHORS.md）
-  - name: 先看文档
-    url: https://github.com/michaelhaha666/ai-plm/blob/main/docs/quickstart.md
-    about: 快速上手、部署、二次开发都在这三份文档里，多数问题看完就能自己解决
+    about: 不想公开聊的场景走作者主页，邮箱与微信见 AUTHORS.md；企业客户建议发邮件便于留痕归档
