@@ -15,6 +15,19 @@ JDK 21 · Spring Boot 3.5 · MyBatis-Plus · Flyway · MySQL 8 · Vue 3 + Elemen
 > Stack: JDK 21 · Spring Boot 3.5 · MyBatis-Plus · Flyway · MySQL 8 · Vue 3 + Element Plus.
 > Licensed under Apache-2.0.
 
+## 在线演示
+
+打开 [AI_PLM 登录页](http://47.109.56.231:8086/#/login?prompt=login)，使用下方共享账号体验。
+
+| 登录信息 | 值 |
+|---|---|
+| 账号 | `aiplm-demo` |
+| 密码 | `Izx1DxRKcVUo6F114NBa` |
+
+可体验物料、BOM、工艺路线、文档和工程变更的常用操作。演示账号可以新增和修改业务数据，删除、改密、系统管理和外部集成配置由正式实例维护。
+
+演示环境使用隔离的共享样例数据，访客的演示操作对其他访客可见。请只使用公开样例。当前入口使用 HTTP。
+
 ## 界面预览
 
 > 以下截图取自本仓库代码 + 自带演示数据（13 个物料 / 5 棵 BOM），未经修图。
