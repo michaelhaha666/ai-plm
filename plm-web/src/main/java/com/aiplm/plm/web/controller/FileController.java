@@ -2,6 +2,8 @@ package com.aiplm.plm.web.controller;
 
 import com.aiplm.plm.common.constant.PermBits;
 import com.aiplm.plm.common.constant.UserContext;
+import com.aiplm.plm.common.exception.BizException;
+import com.aiplm.plm.common.exception.ErrorCode;
 import com.aiplm.plm.common.model.R;
 import com.aiplm.plm.core.dto.ConversionJobVO;
 import com.aiplm.plm.core.dto.ConversionQueueStats;
@@ -9,6 +11,7 @@ import com.aiplm.plm.core.dto.ConversionRescanResultVO;
 import com.aiplm.plm.core.dto.SubmitConversionCmd;
 import com.aiplm.plm.core.service.ConversionService;
 import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.security.SecurityProperties;
 import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.core.service.DocSecurityService;
 import com.aiplm.plm.core.service.VaultFileService;
@@ -68,6 +71,7 @@ public class FileController {
     private final VaultFileService vaultFileService;
     private final ConversionService conversionService;
     private final DocSecurityService docSecurityService;
+    private final SecurityProperties security;
     /** 按 Bean 名注入：与 sys_plugin.impl_ref='watermarkText' 指向的是同一个实现 */
     private final WatermarkSpi watermarkService;
 
@@ -75,12 +79,14 @@ public class FileController {
                           ConversionService conversionService,
                           @Qualifier("watermarkText") WatermarkSpi watermarkService,
                           AclService aclService,
-                          DocSecurityService docSecurityService) {
+                          DocSecurityService docSecurityService,
+                          SecurityProperties security) {
         this.vaultFileService = vaultFileService;
         this.aclService = aclService;
         this.conversionService = conversionService;
         this.watermarkService = watermarkService;
         this.docSecurityService = docSecurityService;
+        this.security = security;
     }
 
     /**
@@ -93,6 +99,19 @@ public class FileController {
     public R<VaultFile> upload(@RequestParam("file") MultipartFile file,
                                @RequestParam(required = false) String sourceType) throws IOException {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.FILE, PermBits.CREATE);
+        if (security.isPublicDemo()) {
+            String name = file.getOriginalFilename();
+            if (file.isEmpty() || file.getSize() > 5 * 1024 * 1024L || name == null
+                    || !name.toLowerCase(Locale.ROOT).endsWith(".pdf")
+                    || !MediaType.APPLICATION_PDF_VALUE.equals(file.getContentType())) {
+                throw BizException.of(ErrorCode.PARAM_INVALID, "演示环境仅接受 5 MB 以内的 PDF 样例");
+            }
+            try (InputStream in = file.getInputStream()) {
+                if (!"%PDF-".equals(new String(in.readNBytes(5), StandardCharsets.US_ASCII))) {
+                    throw BizException.of(ErrorCode.PARAM_INVALID, "文件不是 PDF");
+                }
+            }
+        }
         try (InputStream in = file.getInputStream()) {
             VaultFile stored = vaultFileService.storeStream(
                     file.getOriginalFilename(),
@@ -103,11 +122,12 @@ public class FileController {
             // ★ 上传即入队：存下来这一刻就排预览任务（UC-DOC-08 AC-1）。
             //   放在 return 之前而不是靠前端再调一次 —— 靠前端就会有人忘了调。
             //   入队失败不影响上传结果（端点是数据存储，不是转换）。
-            ConversionJobVO queued = null;
-            try {
-                queued = conversionService.enqueueForPreview(stored.getId());
-            } catch (RuntimeException ignore) {
-                // 同上：转换失败不该表现为上传失败，任务登记表里能看到状态
+            if (!security.isPublicDemo()) {
+                try {
+                    conversionService.enqueueForPreview(stored.getId());
+                } catch (RuntimeException ignore) {
+                    // 同上：转换失败不该表现为上传失败，任务登记表里能看到状态
+                }
             }
             return R.ok(stored);
         }
@@ -161,7 +181,7 @@ public class FileController {
         // 中文文件名必须走 RFC 5987 编码。旧实现直接拼 `filename="图纸 A.pdf"`，
         // 非 ASCII 字符会让整个 Content-Disposition 头不合法 —— 表现是浏览器
         // 存下来的文件名变成乱码或干脆叫 "download"。
-        boolean isInline = inline && INLINE_SAFE.contains(mediaType.toString());
+        boolean isInline = !security.isPublicDemo() && inline && INLINE_SAFE.contains(mediaType.toString());
         ContentDisposition cd = (isInline
                 ? ContentDisposition.inline()
                 : ContentDisposition.attachment())

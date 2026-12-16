@@ -1,0 +1,31 @@
+# 使用独立项目名与专用 env 文件，叠在 docker-compose.prod.yml 后面。
+services:
+  mysql:
+    networks: [demo_data]
+  app:
+    networks: [demo_data]
+    environment:
+      PLM_SECURITY_PUBLIC_DEMO_USERNAME: aiplm-demo
+      PLM_SECURITY_ACL_BOOTSTRAP_ALLOW: "false"
+      PLM_SECURITY_JWT_TTL_MINUTES: "60"
+      PLM_JOB_CONVERSION_ENABLED: "false"
+      SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE: 5MB
+      SPRING_SERVLET_MULTIPART_MAX_REQUEST_SIZE: 6MB
+  web:
+    networks: [default, demo_data]
+    ports: !override
+      - "${PLM_DEMO_BIND:-127.0.0.1:18087}:80"
+    volumes:
+      - ./plm-ui/deploy/nginx-demo.conf:/etc/nginx/conf.d/default.conf:ro
+
+networks:
+  demo_data:
+    internal: true
+
+volumes:
+  plm_mysql_data:
+    name: aiplm_public_demo_mysql
+  plm_vault_data:
+    name: aiplm_public_demo_vault
+  plm_exchange_data:
+    name: aiplm_public_demo_exchange

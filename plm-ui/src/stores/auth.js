@@ -32,6 +32,7 @@ export const useAuthStore = defineStore('auth', {
     displayName: (s) => s.user?.displayName || s.user?.username || '',
     orgName: (s) => s.user?.orgName || '',
     roleNames: (s) => s.user?.roleNames || [],
+    isPublicDemo: (s) => s.user?.roles?.includes('PUBLIC_DEMO') ?? false,
     /** 权限名列表，如 ['READ','CHECKOUT','CREATE_REVISION','CREATE'] */
     permissions: (s) => s.user?.permissions || []
   },

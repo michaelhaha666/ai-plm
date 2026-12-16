@@ -1,7 +1,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { titleWith } from '@/brand'
-import { ALL_MODULES, DETAIL_ROUTES, MODULE_GROUPS } from '@/modules/registry'
+import { ALL_MODULES, DETAIL_ROUTES, MODULE_GROUPS, isPublicDemoRoute } from '@/modules/registry'
 
 /**
  * 路由表 —— **由 modules/registry.js 生成，不手写**。
@@ -122,6 +122,9 @@ router.beforeEach(async (to) => {
   await auth.ensureUser()
   if (!auth.isLoggedIn) {
     return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  if (auth.isPublicDemo && !isPublicDemoRoute(to.path)) {
+    return { path: '/dashboard' }
   }
   return true
 })

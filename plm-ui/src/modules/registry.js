@@ -44,6 +44,12 @@
 // 一、模块分组
 // ---------------------------------------------------------------------------
 
+const DEMO_ROUTE_GROUPS = new Set(['product', 'parts', 'bom', 'process', 'doc', 'change', 'dashboard', 'report'])
+
+export function isPublicDemoRoute(path) {
+  return DEMO_ROUTE_GROUPS.has(path.replace(/^\//, '').split('/')[0])
+}
+
 export const MODULE_GROUPS = [
   /* ======================= 1. 概览 ======================= */
   {

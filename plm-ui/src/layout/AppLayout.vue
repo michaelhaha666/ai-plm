@@ -6,7 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/api'
 import { toastError } from '@/api/request'
 import { APP_NAME, APP_SUBTITLE } from '@/brand'
-import { MODULE_GROUPS, MODULE_STATUS } from '@/modules/registry'
+import { MODULE_GROUPS, MODULE_STATUS, isPublicDemoRoute } from '@/modules/registry'
 import { useAiStatus } from '@/modules/aiStatus'
 import { useCapStatus } from '@/modules/capStatus'
 
@@ -42,6 +42,7 @@ const groups = computed(() =>
       // 非 AI 模块同样有 capCode（打印控制 / 发放 / 成组替代 …）—— 此前只看 aiEntry，
       // 于是"能力关了菜单还在、点进去才报错"对这些模块一样成立（docs/29 半成品清单 EXT 域）。
       .filter((m) => !m.hidden && (!m.aiEntry || ai.isOn(m.aiEntry)) && cap.isOn(m.capCode))
+      .filter((m) => !auth.isPublicDemo || isPublicDemoRoute(m.path))
       .map((m) => ({
         key: m.key,
         path: '/' + m.path.replace(/^\//, ''),
@@ -274,7 +275,7 @@ async function confirmLogout() {
     <!-- 主区 -->
     <div class="plm-main">
       <header class="plm-topbar">
-        <el-input v-if="ai.isOn('search')" v-model="askText" size="small" clearable
+        <el-input v-if="!auth.isPublicDemo && ai.isOn('search')" v-model="askText" size="small" clearable
                   placeholder="问 AI：如 减速机总成由哪些零件组成？" style="width: 320px; margin-right: auto"
                   data-test="ask-ai" @keyup.enter="askAi">
           <template #prefix><el-icon><MagicStick /></el-icon></template>
@@ -295,7 +296,7 @@ async function confirmLogout() {
           </span>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item @click="openPasswordDialog">修改口令</el-dropdown-item>
+              <el-dropdown-item v-if="!auth.isPublicDemo" @click="openPasswordDialog">修改口令</el-dropdown-item>
               <el-dropdown-item divided @click="confirmLogout">退出登录</el-dropdown-item>
             </el-dropdown-menu>
           </template>

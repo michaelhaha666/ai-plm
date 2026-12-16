@@ -18,6 +18,7 @@ import com.aiplm.plm.core.mapper.SysUserMapper;
 import com.aiplm.plm.core.mapper.SysUserRoleMapper;
 import com.aiplm.plm.core.security.JwtTokenService;
 import com.aiplm.plm.core.security.LoginUser;
+import com.aiplm.plm.core.security.SecurityProperties;
 import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.core.service.AuthService;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +41,7 @@ public class AuthServiceImpl implements AuthService {
     private final SysOrgMapper orgMapper;
     private final JwtTokenService jwtTokenService;
     private final AclService aclService;
+    private final SecurityProperties security;
 
     /**
      * BCrypt 代价因子默认 10。不调高到 12+ 的原因：登录是同步接口，
@@ -50,6 +52,9 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public LoginResult login(LoginCmd cmd) {
+        if (security.isPublicDemo() && !security.getPublicDemoUsername().equals(cmd.username())) {
+            throw BizException.of(ErrorCode.LOGIN_FAILED);
+        }
         long tenantId = TenantContext.get();
         SysUser user = userMapper.findByUsername(tenantId, cmd.username());
 
@@ -92,6 +97,9 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void changePassword(String oldPassword, String newPassword) {
+        if (security.isPublicDemo()) {
+            throw BizException.of(ErrorCode.FORBIDDEN);
+        }
         if (newPassword == null || newPassword.length() < 8) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "新口令至少 8 位");
         }

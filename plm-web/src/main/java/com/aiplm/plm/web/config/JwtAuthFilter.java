@@ -8,6 +8,7 @@ import com.aiplm.plm.common.model.R;
 import com.aiplm.plm.core.security.JwtTokenService;
 import com.aiplm.plm.core.security.LoginUser;
 import com.aiplm.plm.core.security.SecurityProperties;
+import com.aiplm.plm.web.security.PublicDemoAccess;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.FilterChain;
@@ -77,6 +78,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     @PostConstruct
     void verifyDevBypassSafety() {
+        if (props.isPublicDemo() && (props.isDevHeaderAuth() || props.isAclBootstrapAllow())) {
+            throw new IllegalStateException("公网演示实例必须关闭开发鉴权旁路和 ACL 初始放行");
+        }
         if (!props.isDevHeaderAuth()) {
             return;
         }
@@ -98,6 +102,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
         try {
             String path = request.getRequestURI();
+            if (props.isPublicDemo() && !PublicDemoAccess.allows(request.getMethod(), path)) {
+                writeUnauth(response, BizException.of(ErrorCode.FORBIDDEN));
+                return;
+            }
             if (isPublic(path) || "OPTIONS".equalsIgnoreCase(request.getMethod())) {
                 // 公开路径也要给出租户上下文：登录接口需要知道往哪个租户里查用户
                 applyTenantOnly(request);
@@ -109,6 +117,9 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             if (header != null && header.startsWith(BEARER)) {
                 try {
                     LoginUser user = jwtTokenService.parse(header.substring(BEARER.length()).trim());
+                    if (props.isPublicDemo() && !props.getPublicDemoUsername().equals(user.username())) {
+                        throw BizException.of(ErrorCode.FORBIDDEN);
+                    }
                     TenantContext.set(user.tenantId() == null ? TenantContext.DEFAULT_TENANT_ID : user.tenantId());
                     UserContext.set(user.userId());
                     filterChain.doFilter(request, response);

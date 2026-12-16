@@ -49,4 +49,11 @@ public class SecurityProperties {
      * 靠人记得是靠不住的，让它在启动时就炸掉。
      */
     private boolean devHeaderAuth = false;
+
+    /** 仅独立演示实例设置，限制该实例可登录的账号和 HTTP 接口。 */
+    private String publicDemoUsername = "";
+
+    public boolean isPublicDemo() {
+        return publicDemoUsername != null && !publicDemoUsername.isBlank();
+    }
 }

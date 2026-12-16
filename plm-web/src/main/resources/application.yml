@@ -256,7 +256,8 @@ plm:
   # 上面选 local 时，这个根目录才起作用。
   security:
     jwt-secret: ${PLM_SECURITY_JWT_SECRET:dev-only-secret-change-me-in-production-32bytes-min}
-    jwt-ttl-minutes: 480
+    jwt-ttl-minutes: ${PLM_SECURITY_JWT_TTL_MINUTES:480}
+    public-demo-username: ${PLM_SECURITY_PUBLIC_DEMO_USERNAME:}
     jwt-issuer: ai-plm
     # ★ 2026-10-13 由 true 改为 false。
     #   语义：租户内**一条 ACL 都没有**时，是否放行全部权限。
