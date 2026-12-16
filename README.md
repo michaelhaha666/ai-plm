@@ -228,8 +228,8 @@ deploy/       容器化部署素材
 
 | 你是 | 先做什么（免费、自助） | 要聊再走 |
 |---|---|---|
-| **个人 / 学习者**（学 FDE、想转制造业 AI 落地） | 直接读源码、[TIMELINE.md](TIMELINE.md) 与 [docs/](docs/README.md)；在仓库顶部 **Discussions** 提问 | 微信 `dsai812`，问学习路径与代码走读 |
-| **企业 IT / 运维 / 数字化负责人** | 看 [部署文档](docs/deployment.md)、[SECURITY.md](SECURITY.md)、[LICENSE](LICENSE)，确认能部署、能对接现有 ERP、许可能过法务 | 提 [Issue](https://github.com/michaelhaha666/ai-plm/issues) 写清公司 / 行业 / 现有系统，或发邮件（能转发归档，适合走内部流程） |
+| **个人 / 学习者**（学 FDE、想转制造业 AI 落地） | 直接读源码、[TIMELINE.md](TIMELINE.md) 与 [docs/](docs/README.md) | 学习路径和代码走读可[发邮件](mailto:michaelhaha666@gmail.com)或联系微信 `dsai812` |
+| **企业 IT / 运维 / 数字化负责人** | 看 [部署文档](docs/deployment.md)、[SECURITY.md](SECURITY.md)、[LICENSE](LICENSE)，了解部署、ERP 对接与许可条件 | 可公开复现的部署问题提 [Issue](https://github.com/michaelhaha666/ai-plm/issues)，企业对接需求[发邮件](mailto:michaelhaha666@gmail.com) |
 | **要培训 / 咨询 / 定制** | 看下面的服务矩阵 | 微信 `dsai812`，一句话说明行业和现在卡在哪 |
 
 | 需要什么 | 我提供 |
@@ -240,13 +240,12 @@ deploy/       容器化部署素材
 
 | 渠道 | 地址 | 适合 |
 |---|---|---|
-| GitHub Discussions | 仓库顶部标签 | 学习提问、想法交流，不用加好友 |
-| Issues | [ai-plm/issues](https://github.com/michaelhaha666/ai-plm/issues) | Bug / 功能建议 / 部署场景，公开可检索 |
-| 邮箱 | michaelhaha666@gmail.com | 商务询盘、需求文档、安全漏洞（标题以 `[SECURITY]` 开头） |
+| Issues | [ai-plm/issues](https://github.com/michaelhaha666/ai-plm/issues) | 可公开的 Bug、功能建议和部署问题 |
+| 邮箱 | [michaelhaha666@gmail.com](mailto:michaelhaha666@gmail.com) | 学习咨询、企业对接、安全漏洞（标题以 `[SECURITY]` 开头） |
 | 微信 | `dsai812`（加好友请说明来意） | 一对一、急事、培训与定制 |
 | 作者主页 | [@michaelhaha666](https://github.com/michaelhaha666) | 服务清单与全部入口汇总 |
 
-Bug 与功能建议走 **Issues**；安全漏洞**不要开公开 Issue**，直接发邮件。
+公开反馈请走 **Issues**。安全漏洞请通过邮件私下报告。
 完整服务清单与联系说明见 [AUTHORS.md](AUTHORS.md)。
 
 ## 已知限制
