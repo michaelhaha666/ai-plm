@@ -28,7 +28,6 @@ import org.springframework.stereotype.Service;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -260,11 +259,11 @@ public class ReportServiceImpl implements ReportService {
             r.put("emergency", rs.getBoolean("emergency") ? "是" : "");
             r.put("author", rs.getString("author"));
             r.put("org", rs.getString("org"));
-            Timestamp created = rs.getTimestamp("created_at");
-            Timestamp closed = rs.getTimestamp("closed_at");
+            LocalDateTime created = rs.getObject("created_at", LocalDateTime.class);
+            LocalDateTime closed = rs.getObject("closed_at", LocalDateTime.class);
             r.put("createdAt", day(created));
-            r.put("submittedAt", day(rs.getTimestamp("submitted_at")));
-            r.put("approvedAt", day(rs.getTimestamp("approved_at")));
+            r.put("submittedAt", day(rs.getObject("submitted_at", LocalDateTime.class)));
+            r.put("approvedAt", day(rs.getObject("approved_at", LocalDateTime.class)));
             r.put("closedAt", day(closed));
             r.put("cycleDays", closed == null ? null : days(created, closed));
             rows.add(r);
@@ -621,10 +620,12 @@ public class ReportServiceImpl implements ReportService {
             this.orgId = orgId;
             this.orgName = orgName;
             p.addValue("t", TenantContext.get());
-            p.addValue("fromTs", Timestamp.valueOf(from.atStartOfDay()));
+            // 用 LocalDateTime 而不是 Timestamp：后者会按"JVM 时区 → serverTimezone"换算，
+            // 服务器不在东八区时整个期间会偏移几小时，今天建的件被算进昨天
+            p.addValue("fromTs", from.atStartOfDay());
             // 含当天：上界取次日零点、用 <
-            p.addValue("toTs", Timestamp.valueOf(to.plusDays(1).atStartOfDay()));
-            p.addValue("overdueTs", Timestamp.valueOf(LocalDateTime.now().minusDays(30)));
+            p.addValue("toTs", to.plusDays(1).atStartOfDay());
+            p.addValue("overdueTs", LocalDateTime.now().minusDays(30));
             p.addValue("orgIds", orgIds);
         }
 
@@ -721,12 +722,12 @@ public class ReportServiceImpl implements ReportService {
         return v == null ? 0 : ((Number) v).intValue();
     }
 
-    private static String day(Timestamp ts) {
-        return ts == null ? null : ts.toLocalDateTime().toLocalDate().format(D);
+    private static String day(LocalDateTime ts) {
+        return ts == null ? null : ts.toLocalDate().format(D);
     }
 
-    private static BigDecimal days(Timestamp a, Timestamp b) {
-        long min = ChronoUnit.MINUTES.between(a.toLocalDateTime(), b.toLocalDateTime());
+    private static BigDecimal days(LocalDateTime a, LocalDateTime b) {
+        long min = ChronoUnit.MINUTES.between(a, b);
         return BigDecimal.valueOf(min / 1440.0).setScale(1, RoundingMode.HALF_UP);
     }
 }

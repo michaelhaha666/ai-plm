@@ -913,7 +913,11 @@ public class BomImportServiceImpl implements BomImportService {
         patch.setDrawingNo(trimToNull(ctx.raw.get("drawingNo")));
         patch.setProdDrawingNo(trimToNull(ctx.raw.get("prodDrawingNo")));
         patch.setMaterialText(trimToNull(ctx.raw.get("materialText")));
-        partMapper.updateById(patch);
+        // 这几列都是选填。全空时不能调 updateById：SET 子句为空会直接抛异常，整批导入失败
+        if (patch.getClsCode() != null || patch.getPartCategory() != null || patch.getDrawingNo() != null
+                || patch.getProdDrawingNo() != null || patch.getMaterialText() != null) {
+            partMapper.updateById(patch);
+        }
 
         // 不再 selectById 回查：那一次查询只是把刚写进去的值再读一遍。
         // 单行编辑模式下无所谓，但导入是**批量**场景 —— 3000 行就是 3000 次纯往返，

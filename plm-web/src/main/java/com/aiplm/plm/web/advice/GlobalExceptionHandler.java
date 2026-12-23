@@ -12,6 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 
@@ -62,6 +63,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public R<Void> handleMissingParam(MissingServletRequestParameterException e) {
         return R.fail(ErrorCode.PARAM_INVALID.getCode(), "缺少必要参数：" + e.getParameterName());
+    }
+
+    /** 路径 / 查询参数类型不对（如 /api/parts/abc）：是调用方传错，不是系统故障，不能报"系统内部错误"也不该打 ERROR */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public R<Void> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        return R.fail(ErrorCode.PARAM_INVALID.getCode(), "参数 " + e.getName() + " 的格式不正确");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
