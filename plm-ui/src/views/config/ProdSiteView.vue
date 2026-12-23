@@ -71,6 +71,7 @@ function openEdit(row) {
   dlg.value = true
 }
 
+/** Creates or updates a site or a line; a line always belongs to a site. */
 async function submit() {
   if (!form.value.siteCode?.trim()) {
     ElMessage.warning('请填写编码')

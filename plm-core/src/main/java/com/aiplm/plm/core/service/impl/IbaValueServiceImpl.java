@@ -30,6 +30,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * Reads and writes attribute values. Each value is stored as JSON and in a typed column for
+ * searching, always together.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -179,6 +183,10 @@ public class IbaValueServiceImpl implements IbaValueService {
         return result;
     }
 
+    /**
+     * Combines a field definition with its stored value. An unreadable value is shown raw instead of
+     * failing the page.
+     */
     private IbaValueVO toVO(TypeFieldVO f, MdIbaValue row) {
         if (row == null || row.getValueJson() == null) {
             return new IbaValueVO(f.ibaCode(), f.name(), f.dataType(), null, null);

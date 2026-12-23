@@ -236,6 +236,10 @@ public class EcrDraftAction implements DraftAction {
         }
     }
 
+    /**
+     * Parses issue ids from the draft payload and rejects malformed ones, since the payload was
+     * produced by a model.
+     */
     private static List<Long> ids(JsonNode arr) {
         List<Long> out = new ArrayList<>();
         if (arr != null && arr.isArray()) {

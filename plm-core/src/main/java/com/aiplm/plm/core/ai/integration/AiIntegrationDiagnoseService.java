@@ -212,6 +212,10 @@ public class AiIntegrationDiagnoseService {
 
     // ==================================================================
 
+    /**
+     * Explains why an integration message failed. Category and advice are decided in code; the model
+     * only phrases them and is overridden if it contradicts the facts.
+     */
     public Result diagnose(Long logId) {
         capabilityService.requireEffective(CAP);
         aclService.requireDomainPerm(UserContext.get(), AclTargets.MD, PermBits.READ);
@@ -335,6 +339,10 @@ public class AiIntegrationDiagnoseService {
     // 代码判：事实 / 归类 / 建议
     // ==================================================================
 
+    /**
+     * Collects the facts for one log row: failure category, current state of the business object and
+     * external system, and whether a later attempt succeeded.
+     */
     Facts facts(SysIntegrationLog row) {
         String category = classify(row.getResult(), row.getDirection(), row.getErrorMessage());
         boolean out = "OUT".equals(row.getDirection());
@@ -463,6 +471,10 @@ public class AiIntegrationDiagnoseService {
         return C_UNKNOWN;
     }
 
+    /**
+     * Decides whether replaying is useful. Written in code because a wrong "replay" would send data
+     * again.
+     */
     static String advise(String category, String direction, String result, boolean inQueue, boolean systemExists,
                          boolean systemEnabled,
                          boolean recovered) {
@@ -556,6 +568,7 @@ public class AiIntegrationDiagnoseService {
         };
     }
 
+    /** Reason text assembled from the facts; used when the model is unavailable. */
     static String codeReason(Facts f) {
         StringBuilder sb = new StringBuilder();
         if (StringUtils.hasText(f.errorMessage())) {
@@ -590,6 +603,7 @@ public class AiIntegrationDiagnoseService {
         return sb.toString();
     }
 
+    /** Serialises the facts for the model. */
     private String userMessage(Facts f) {
         Map<String, Object> m = new LinkedHashMap<>();
         // ★ 一律给中文说法：真实模型会把英文代码原样抄进说明（坑 90 的同类经验）

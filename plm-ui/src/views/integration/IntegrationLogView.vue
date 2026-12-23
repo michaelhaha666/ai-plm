@@ -56,6 +56,7 @@ async function diagnose(row) {
   finally { diagLoading.value = false }
 }
 
+/** Asks for confirmation when the diagnosis advises against a replay. */
 async function replayFromDiag() {
   const adv = diag.value?.facts?.advice
   if (adv === 'DO_NOT_REPLAY' || adv === 'WAIT') {
@@ -83,6 +84,7 @@ async function open(row) {
   } catch (e) { toastError(e) }
 }
 
+/** Sends the message again. */
 async function replay(row) {
   try {
     await integrationApi.replay(row.id)

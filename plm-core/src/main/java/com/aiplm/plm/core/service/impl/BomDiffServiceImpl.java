@@ -174,6 +174,10 @@ public class BomDiffServiceImpl implements BomDiffService {
 
     // ------------------------------------------------------------------
 
+    /**
+     * Finds the structure of a part revision in the given view, with a readable error when either is
+     * missing.
+     */
     private BomStructure findStructureOfRevision(Long partId, String revision, String viewCode) {
         Part part = lookup.requirePart(partId);
         if (!StringUtils.hasText(revision)) {
@@ -393,6 +397,7 @@ public class BomDiffServiceImpl implements BomDiffService {
                 null, null, null, f.getQuantity(), null, note);
     }
 
+    /** Sorts the entries into added, removed, changed and substituted groups. */
     private BomDiffVO assemble(String fromLabel, String toLabel, Long fromId, Long toId,
                                List<DiffEntry> all, List<String> notes) {
         List<DiffEntry> added = new ArrayList<>();

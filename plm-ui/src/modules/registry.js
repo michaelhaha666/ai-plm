@@ -1357,6 +1357,7 @@ export const MODULE_GROUPS = [
       {
         key: 'sys-policy',
         path: 'system/policies',
+        perm: 'MANAGE_PERM',
         title: '访问策略',
         icon: 'Filter',
         status: 'READY',

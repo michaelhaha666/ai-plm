@@ -139,6 +139,10 @@ public class EffectivityTreePruner {
         }
     }
 
+    /**
+     * Removes nodes whose line or revision is not effective, together with their subtrees, and
+     * counts them.
+     */
     private static void prune(BomTreeNodeVO node, Set<Long> okLines, Set<Long> okRevs, int[] hidden) {
         Iterator<BomTreeNodeVO> it = node.getChildren().iterator();
         while (it.hasNext()) {

@@ -23,6 +23,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Reads and changes the autonomy level of each AI operation. A level can never exceed the
+ * maximum registered for the operation.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

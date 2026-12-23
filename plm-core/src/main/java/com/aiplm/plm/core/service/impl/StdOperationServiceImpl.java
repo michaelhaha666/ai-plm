@@ -157,6 +157,7 @@ public class StdOperationServiceImpl implements StdOperationService {
         return op;
     }
 
+    /** Copies and validates the fields of a standard operation. */
     private void apply(MdStdOperation op, StdOpCmd cmd) {
         if (cmd == null || !StringUtils.hasText(cmd.opName())) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "工序名称必填");

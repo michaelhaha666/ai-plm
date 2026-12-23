@@ -5,6 +5,7 @@ import com.aiplm.plm.core.domain.SysUser;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+/** Data access for {@code sys_user}. */
 public interface SysUserMapper extends BaseMapper<SysUser> {
 
     /**

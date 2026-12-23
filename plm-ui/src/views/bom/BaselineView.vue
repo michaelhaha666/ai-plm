@@ -46,6 +46,7 @@ function stateOf(code) {
   return STATES.find((s) => s.v === code) || { l: code, t: 'info' }
 }
 const pickedStructure = computed(() => structOptions.value.find((s) => s.id === form.value.structureId))
+/** Only frozen baselines have fixed content, so only they can be compared. */
 const canCompare = computed(() => selected.value.length === 2 && selected.value.every((r) => r.frozenHash))
 
 async function load() {
@@ -116,6 +117,7 @@ async function submitCreate() {
   }
 }
 
+/** Runs a state change (freeze, release, void or delete) after confirmation. */
 async function act(kind) {
   const b = cur.value
   try {
@@ -158,6 +160,7 @@ async function act(kind) {
   }
 }
 
+/** Compares in order of freezing time, so that "added" and "removed" read from old to new. */
 async function doCompare() {
   const [a, b] = [...selected.value].sort((x, y) => String(x.frozenAt || '').localeCompare(String(y.frozenAt || '')))
   if (!a?.id || !b?.id) {

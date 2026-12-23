@@ -120,6 +120,7 @@ const inspecting = ref(false)
 async function loadStale() {
   try { staleRefs.value = (await refApi.staleRefs()) || [] } catch { staleRefs.value = [] }
 }
+/** Asks the source systems whether the referenced objects still exist. */
 async function inspectNow() {
   inspecting.value = true
   try {

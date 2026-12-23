@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
+/** Data access for {@code bom_line}. */
 public interface BomLineMapper extends BaseMapper<BomLine> {
 
     /**

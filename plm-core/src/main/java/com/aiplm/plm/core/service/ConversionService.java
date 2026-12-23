@@ -59,6 +59,12 @@ public interface ConversionService {
      */
     ConversionJobVO enqueueForPreview(Long sourceFileId);
 
+    /**
+     * Same as {@link #enqueueForPreview} but for a user who is waiting for the preview: the job runs at
+     * normal priority, and a job already queued by an upload is moved up to it.
+     */
+    ConversionJobVO requestPreview(Long sourceFileId);
+
     /** 查任务 */
     ConversionJobVO get(Long jobId);
 

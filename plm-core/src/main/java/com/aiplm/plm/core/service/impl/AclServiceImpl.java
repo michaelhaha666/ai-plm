@@ -26,6 +26,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * Permission checks. The effective bits of a user come from entries for the user, their roles
+ * and their organisations, on the object and on the tenant-wide container.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -55,6 +59,7 @@ public class AclServiceImpl implements AclService {
     private record Principals(long userId, List<Long> roleIds, List<Long> orgIds) {
     }
 
+    /** Collects the user id, role ids and the organisation chain that ACL entries can match. */
     private Principals loadPrincipals(long userId) {
         List<Long> roleIds = userRoleMapper.findRoleIdsByUserId(userId);
         if (roleIds == null) {
@@ -81,12 +86,13 @@ public class AclServiceImpl implements AclService {
      */
     private List<Long> ancestorOrgIds(String orgPath, long selfId) {
         List<Long> result = new ArrayList<>();
-        StringBuilder prefix = new StringBuilder();
+        // Starts with "/" and grows by "<segment>/", so it always matches the stored "/1/12/" form.
+        StringBuilder prefix = new StringBuilder("/");
         for (String part : orgPath.split("/")) {
             if (part.isBlank()) {
                 continue;
             }
-            prefix.append('/').append(part).append('/');
+            prefix.append(part).append('/');
             SysOrg ancestor = orgMapper.selectOne(Wrappers.<SysOrg>lambdaQuery()
                     .eq(SysOrg::getOrgPath, prefix.toString())
                     .eq(SysOrg::getDeletedAt, 0L)

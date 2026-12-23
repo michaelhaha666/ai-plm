@@ -1,5 +1,8 @@
 package com.aiplm.plm.web.controller;
 
+import com.aiplm.plm.common.constant.PermBits;
+import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.common.constant.UserContext;
 import com.aiplm.plm.common.exception.BizException;
 import com.aiplm.plm.common.exception.ErrorCode;
@@ -43,15 +46,18 @@ public class AdminExtController {
     private final PluginRegistry pluginRegistry;
     private final PlatformService platformService;
     private final SysPluginMapper pluginMapper;
+    private final AclService aclService;
 
     public AdminExtController(CapabilityService capabilityService,
                               PluginRegistry pluginRegistry,
                               PlatformService platformService,
-                              SysPluginMapper pluginMapper) {
+                              SysPluginMapper pluginMapper,
+                              AclService aclService) {
         this.capabilityService = capabilityService;
         this.pluginRegistry = pluginRegistry;
         this.platformService = platformService;
         this.pluginMapper = pluginMapper;
+        this.aclService = aclService;
     }
 
     @GetMapping("/capabilities")
@@ -82,6 +88,7 @@ public class AdminExtController {
      */
     @GetMapping("/plugins")
     public R<List<PluginVO>> plugins() {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.READ);
         List<PluginVO> out = pluginRegistry.list(null).stream()
                 .map(p -> new PluginVO(
                         p.id(), p.pluginCode(), p.pluginType(), p.name(), p.implRef(),
@@ -140,6 +147,7 @@ public class AdminExtController {
      */
     @GetMapping("/platform/tables")
     public R<List<TableStatVO>> tables() {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.READ);
         return R.ok(platformService.tables());
     }
 }

@@ -27,6 +27,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 
+/**
+ * Life cycle of AI drafts: create, confirm or reject, execute and undo. The registered {@code
+ * DraftAction} of the operation does the actual business write.
+ */
 @Slf4j
 @Service
 public class DraftServiceImpl implements DraftService {

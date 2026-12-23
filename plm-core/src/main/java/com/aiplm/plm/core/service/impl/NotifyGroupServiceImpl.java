@@ -384,6 +384,7 @@ public class NotifyGroupServiceImpl implements NotifyGroupService {
         return rule.toString();
     }
 
+    /** Removes duplicates and checks member types. Dynamic groups have no stored members. */
     private List<SysNotifyGroupMember> normalizeMembers(List<SaveNotifyGroupCmd.Member> raw, boolean dynamic) {
         if (dynamic) {
             // DYNAMIC 组的成员由规则算出，手填的名单会被忽略 —— 静默忽略比报错更糟，所以显式丢弃并留注释
@@ -416,6 +417,7 @@ public class NotifyGroupServiceImpl implements NotifyGroupService {
         return new ArrayList<>(uniq.values());
     }
 
+    /** Rejects members that do not exist or were deleted. */
     private void assertMembersExist(Map<String, SysNotifyGroupMember> rows) {
         List<Long> userIds = idsOf(rows, "USER");
         List<Long> roleIds = idsOf(rows, "ROLE");
@@ -480,6 +482,7 @@ public class NotifyGroupServiceImpl implements NotifyGroupService {
         return v == null ? null : v.trim();
     }
 
+    /** Expands a group to users, each with the reason for being included. */
     private List<Resolved> resolve(SysNotifyGroup g, ChangeItem change) {
         Map<Long, String> hit = new LinkedHashMap<>();
         if ("STATIC".equalsIgnoreCase(g.getGroupType())) {

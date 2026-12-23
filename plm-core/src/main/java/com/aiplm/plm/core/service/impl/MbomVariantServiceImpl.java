@@ -313,6 +313,7 @@ public class MbomVariantServiceImpl implements MbomVariantService {
     // 内部
     // ==================================================================
 
+    /** Converts variants with batch lookups of parts and revisions. */
     private List<VariantVO> toVariantVos(List<BomStructure> list) {
         if (list.isEmpty()) {
             return List.of();

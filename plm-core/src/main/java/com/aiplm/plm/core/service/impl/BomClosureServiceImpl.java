@@ -30,6 +30,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Maintains the closure table used for where-used queries, and checks for cycles. The table is
+ * rebuilt on publish, so cycle checks walk the live tree instead.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -176,6 +180,10 @@ public class BomClosureServiceImpl implements BomClosureService {
      */
     private static final int ECO_SCAN_LIMIT = 200;
 
+    /**
+     * Finds open ECOs on the parents found by a where-used query, limited to {@code ECO_SCAN_LIMIT}
+     * parents.
+     */
     private List<WhereUsedResultVO.EcoHint> ecoHintsOf(List<UsedByVO> rows,
                                                        List<WhereUsedResultVO.PendingParent> pending) {
         long tenantId = TenantContext.get();
@@ -238,6 +246,7 @@ public class BomClosureServiceImpl implements BomClosureService {
         return structureParents(structures);
     }
 
+    /** Resolves structures to their parent parts with batch lookups. */
     private List<WhereUsedResultVO.PendingParent> structureParents(List<BomStructure> structures) {
         List<Long> revisionIds = structures.stream().map(BomStructure::getParentPartRevisionId).toList();
         Map<Long, com.aiplm.plm.core.domain.PartRevision> revs = lookup.revisionsByIds(revisionIds);

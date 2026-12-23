@@ -74,6 +74,7 @@ async function searchParts() {
   }
 }
 
+/** Links the selected parts in one request. Existing links are skipped and reported. */
 async function linkSelected() {
   if (!docId.value) return ElMessage.warning('先选一份文档')
   if (!selected.value.length) return ElMessage.warning('先勾选要关联的物料')

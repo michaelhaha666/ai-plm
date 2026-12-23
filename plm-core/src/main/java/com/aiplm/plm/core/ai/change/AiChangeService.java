@@ -143,6 +143,10 @@ public class AiChangeService {
     // 1. 起草 ECR（L2）
     // ==================================================================
 
+    /**
+     * Turns a free-text problem description into an ECR draft. Permission and autonomy level are
+     * checked before the model is called, and nothing is created until a person confirms the draft.
+     */
     public EcrDraftResult draftEcr(String text, List<String> issueIds) {
         if (!StringUtils.hasText(text)) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "请用一两句话描述问题");
@@ -224,6 +228,10 @@ public class AiChangeService {
     // 内部
     // ==================================================================
 
+    /**
+     * Shared path for change explanations: the model sees only the given facts and has no tools; if
+     * it fails or cites something outside the evidence, the caller's {@code fallback} text is used.
+     */
     private TextResult explain(String opCode, String promptVersion, String systemPrompt, String user,
                                ChangeDetailVO d, Map<String, Object> facts, Map<String, String> evidence,
                                String title, String fallback) {

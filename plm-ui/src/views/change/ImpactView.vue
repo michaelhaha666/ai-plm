@@ -68,6 +68,7 @@ async function searchChanges(kw) {
     changeLoading.value = false
   }
 }
+/** Keeps the selected options in the list; otherwise the select would show their ids. */
 async function searchSeeds(kw) {
   seedLoading.value = true
   try {
@@ -110,6 +111,7 @@ watch(() => route.query.id, (v) => {
   load()
 })
 
+/** Errors arrive as JSON inside a blob, so the type is checked before saving the file. */
 async function exportXlsx() {
   exporting.value = true
   try {

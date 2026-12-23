@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+/** Data access for {@code sys_audit_log}. */
 public interface SysAuditLogMapper extends BaseMapper<SysAuditLog> {
 
     /**

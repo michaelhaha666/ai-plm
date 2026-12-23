@@ -35,6 +35,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/** Object types and the attributes assigned to them; the UI builds its forms from this. */
 @Slf4j
 @Service
 @RequiredArgsConstructor

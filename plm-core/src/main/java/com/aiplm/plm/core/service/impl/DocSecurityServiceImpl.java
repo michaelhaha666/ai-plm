@@ -254,6 +254,7 @@ public class DocSecurityServiceImpl implements DocSecurityService {
         return get(docId).levelCode();
     }
 
+    /** Lowering a security level needs an approved change order; this finds and checks it. */
     private ChangeItem requireApprovedChange(String changeNo) {
         if (!org.springframework.util.StringUtils.hasText(changeNo)) {
             throw BizException.of(ErrorCode.DOC_DOWNGRADE_NEEDS_CHANGE,
@@ -415,6 +416,7 @@ public class DocSecurityServiceImpl implements DocSecurityService {
     // 内部：取值与判定
     // ------------------------------------------------------------------
 
+    /** Whether printing needs approval: by the level itself, otherwise by policy. */
     private boolean decidePrintApproval(Doc doc, DocRevision rev, SecurityLevelVO level) {
         boolean byLevel = level != null && level.printApproval();
         if (byLevel) {
@@ -502,6 +504,10 @@ public class DocSecurityServiceImpl implements DocSecurityService {
         return doc;
     }
 
+    /**
+     * Reads a level from its dictionary entry. Broken JSON is logged and treated as having no
+     * restrictions flags.
+     */
     private SecurityLevelVO toLevel(MdDict d) {
         JsonNode ext;
         try {

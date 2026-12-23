@@ -181,6 +181,7 @@ public class DocPreviewServiceImpl implements DocPreviewService {
 
     // ------------------------------------------------------------------
 
+    /** Latest iteration of the latest revision. */
     private DocIteration requireIteration(Long docId) {
         DocRevision rev = revisionMapper.selectOne(Wrappers.<DocRevision>lambdaQuery()
                 .eq(DocRevision::getDocId, docId)

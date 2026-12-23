@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Select;
 import java.util.List;
 import java.util.Map;
 
+/** Data access for {@code md_classification}. */
 public interface MdClassificationMapper extends BaseMapper<MdClassification> {
 
     /**

@@ -33,6 +33,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Exports a BOM to Excel in the column layout of an import template, so that it can be imported
+ * again.
+ */
 @Service
 public class BomExportServiceImpl implements BomExportService {
 
@@ -200,6 +204,7 @@ public class BomExportServiceImpl implements BomExportService {
         return dictLabels.getOrDefault(type, Map.of()).getOrDefault(code, code);
     }
 
+    /** Loads code-to-label maps for all dictionary columns once, so that rows need no further queries. */
     private Map<String, Map<String, String>> loadDictLabels(ImportTemplate tpl) {
         Map<String, Map<String, String>> out = new HashMap<>();
         List<String> want = new ArrayList<>(tpl.dictBind.values());

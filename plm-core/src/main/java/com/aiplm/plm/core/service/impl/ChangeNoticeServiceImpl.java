@@ -496,6 +496,7 @@ public class ChangeNoticeServiceImpl implements ChangeNoticeService {
         return r.getRecipientType() + ":" + (r.getRecipientId() != null ? r.getRecipientId() : r.getRecipientName());
     }
 
+    /** Builds the notice view with counts of sent, acknowledged and failed recipients. */
     private ChangeNoticeVO toVO(ChangeNotice e, List<String> warnings) {
         List<ChangeNoticeRecipient> rows = recipientMapper.ofNotice(e.getId());
         ChangeItem item = e.getChangeId() == null ? null : itemMapper.selectById(e.getChangeId());

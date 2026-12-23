@@ -126,6 +126,11 @@ public class AiBriefingService {
                            String promptVersion, long durationMs) {
     }
 
+    /**
+     * Builds the daily briefing for the current user. All facts come from queries under the user's
+     * own permissions; the model only writes the text. The result is cached per user, day and fact
+     * hash.
+     */
     public Briefing briefing(boolean refresh) {
         capabilityService.requireEffective(CAP);
         long tenantId = TenantContext.get();
@@ -206,6 +211,11 @@ public class AiBriefingService {
     // 事实（代码算）
     // ==================================================================
 
+    /**
+     * Collects everything the briefing may mention. Each section is skipped when the user lacks
+     * permission or the capability is off. {@code evidence} and {@code kinds} receive the codes that
+     * the text is allowed to cite.
+     */
     Map<String, Object> facts(long tenantId, long userId, LocalDate today, Map<String, String> evidence,
                               Map<String, String> kinds) {
         Map<String, Object> f = new LinkedHashMap<>();
@@ -352,6 +362,7 @@ public class AiBriefingService {
         return f.size() <= 1; // 只有 date
     }
 
+    /** One checked-out object, marked {@code stale} when it has been held too long. */
     private static Map<String, Object> checkout(Map<String, Object> r, String kind, LocalDate today) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("code", r.get("code"));

@@ -47,6 +47,7 @@ async function searchParts() {
   options.value = page?.records || page?.list || []
 }
 
+/** Loads all relations and those usable in the current direction; the difference is shown as disabled. */
 async function load() {
   if (!partId.value) { rows.value = []; candidates.value = []; return }
   loading.value = true
@@ -120,6 +121,7 @@ async function remove(row) {
   }
 }
 
+/** Relations the server considers usable for this part. */
 const usableIds = computed(() => new Set(candidates.value.map((c) => c.id)))
 
 /** 单向替代时标出"这条在当下这个方向能不能用" —— 判断来自服务端，不是本地猜的 */

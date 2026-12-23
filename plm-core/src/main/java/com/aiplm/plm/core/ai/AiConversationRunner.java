@@ -67,6 +67,11 @@ public class AiConversationRunner {
                        String promptVersion, String sourceText, String dataLevel, int maxSteps, int maxTokens) {
     }
 
+    /**
+     * Runs one bounded conversation: ask the model, execute the tools it requests, feed the results
+     * back, and stop at an answer or after {@code maxSteps} rounds. Failures and empty answers are
+     * returned as a degrade reason, never as a silent empty result.
+     */
     public Outcome run(Spec spec) {
         List<LlmTypes.ToolDef> toolDefs = spec.tools().stream()
                 .map(t -> new LlmTypes.ToolDef(t.name(), t.description(), t.inputSchema())).toList();
@@ -125,6 +130,10 @@ public class AiConversationRunner {
         return tools.stream().map(AiTool::name).toList();
     }
 
+    /**
+     * Executes one tool call from the model. Tools outside this scenario are refused even if the
+     * user could call them, and errors go back to the model as text so it can correct itself.
+     */
     private String runTool(LlmTypes.ToolCall tc, AiToolRegistry.CallContext ctx, List<String> allowed,
                            List<ToolStep> steps, List<CallOutcome> outcomes, Map<String, String> evidence,
                            Map<String, String> kinds) {

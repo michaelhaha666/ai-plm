@@ -299,6 +299,7 @@ public class AiImpactExplainService {
         return sb.toString();
     }
 
+    /** Summary computed without the model. It is the fallback text and the reference for the numbers. */
     private static String codeSummary(List<Row> rows, int evaluated, int candidates) {
         if (rows.isEmpty()) {
             return "本单还没有影响项，也没有可反查的物料（先加入至少一个物料类影响项，或在反查对话框里选种子件）。";
@@ -320,6 +321,10 @@ public class AiImpactExplainService {
         return sb.toString();
     }
 
+    /**
+     * Serialises the change and its impact rows for the model, stating explicitly when rows were cut
+     * off so that the model does not claim completeness.
+     */
     private String userMessage(ChangeDetailVO d, List<Row> sent, int total, int evaluated, int candidates) {
         Map<String, Object> f = new LinkedHashMap<>();
         f.put("changeNo", d.header().changeNo());

@@ -25,6 +25,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Natural-language search: the model picks read-only tools, which run with the permissions of
+ * the current user.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

@@ -1,5 +1,9 @@
 package com.aiplm.plm.web.controller;
 
+import com.aiplm.plm.common.constant.UserContext;
+import com.aiplm.plm.common.constant.PermBits;
+import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.common.model.R;
 import com.aiplm.plm.core.dto.PrintFileVO;
 import com.aiplm.plm.core.dto.PrintRequestVO;
@@ -29,9 +33,19 @@ import java.util.List;
 public class PrintController {
 
     private final DocPrintService service;
+    private final AclService aclService;
 
-    public PrintController(DocPrintService service) {
+    public PrintController(DocPrintService service, AclService aclService) {
         this.service = service;
+        this.aclService = aclService;
+    }
+
+    /**
+     * Permission gate for this controller. It sits here rather than in the services because jobs and
+     * other services reuse the same read methods without a signed-in user.
+     */
+    private void requireDoc(long perm) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.DOC, perm);
     }
 
     @PostMapping
@@ -74,17 +88,20 @@ public class PrintController {
     /** 已生成过的打印件（不重新渲染）。没生成过返回 null。 */
     @GetMapping("/{id}/file")
     public R<PrintFileVO> file(@PathVariable Long id) {
+        requireDoc(PermBits.READ);
         return R.ok(service.fileOf(id));
     }
 
     @GetMapping("/{id}")
     public R<PrintRequestVO> get(@PathVariable Long id) {
+        requireDoc(PermBits.READ);
         return R.ok(service.get(id));
     }
 
     @GetMapping
     public R<List<PrintRequestVO>> list(@RequestParam(required = false) String state,
                                         @RequestParam(required = false) Long docRevisionId) {
+        requireDoc(PermBits.READ);
         return R.ok(service.list(state, docRevisionId));
     }
 

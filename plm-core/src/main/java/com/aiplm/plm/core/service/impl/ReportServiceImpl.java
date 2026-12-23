@@ -83,6 +83,7 @@ public class ReportServiceImpl implements ReportService {
         };
     }
 
+    /** Parts by category and state of the latest revision. */
     private ReportVO partReport(Ctx c) {
         String sql = """
                 SELECT IFNULL(p.part_category, '') code,
@@ -109,6 +110,7 @@ public class ReportServiceImpl implements ReportService {
                         + "「本期发布」= 期间内有任一版本发布的物料数；组织按创建人所属组织（含下级）。");
     }
 
+    /** Documents by type and state of the latest revision. */
     private ReportVO docReport(Ctx c) {
         String sql = """
                 SELECT IFNULL(t.name, '') code,
@@ -175,6 +177,7 @@ public class ReportServiceImpl implements ReportService {
         return new ReportVO(kind, title, c.describe() + note, cols, rows, totals, false);
     }
 
+    /** BOMs by view, with size figures. */
     private ReportVO bomReport(Ctx c) {
         String sql = """
                 SELECT s.view_code code, IFNULL(v.name, s.view_code) dim,
@@ -228,6 +231,7 @@ public class ReportServiceImpl implements ReportService {
                 + "组织按创建人所属组织（含下级）。", cols, rows, totals, false);
     }
 
+    /** Changes with their lead times, for the selected view. */
     private ReportVO changeReport(Ctx c) {
         String sql = """
                 SELECT c.id, c.change_no, c.change_type, c.name, c.category, c.priority, c.state_code, c.emergency,
@@ -351,6 +355,7 @@ public class ReportServiceImpl implements ReportService {
         }
     }
 
+    /** Writes one row; numbers stay numeric so that Excel can calculate with them. */
     private static void write(Row x, List<Column> cols, Map<String, Object> row, CellStyle pct, CellStyle style) {
         for (int i = 0; i < cols.size(); i++) {
             Column col = cols.get(i);
@@ -437,6 +442,7 @@ public class ReportServiceImpl implements ReportService {
             AND NOT (c.change_type = 'ECR' AND c.state_code = 'APPROVED'
                      AND EXISTS (SELECT 1 FROM change_order_request r WHERE r.ecr_id = c.id))""";
 
+    /** New objects over time: daily buckets for short periods, monthly otherwise. */
     private Trend trend(Ctx c) {
         boolean byDay = ChronoUnit.DAYS.between(c.from, c.to) < DAY_BUCKET_MAX;
         String fmt = byDay ? "%Y-%m-%d" : "%Y-%m";
@@ -475,6 +481,7 @@ public class ReportServiceImpl implements ReportService {
         return new Series(key, name, labels.stream().map(l -> m.getOrDefault(l, 0)).toList());
     }
 
+    /** Distributions shown as charts on the dashboard. */
     private List<Dist> dists(Ctx c) {
         Map<String, String> partSt = new HashMap<>(Map.of("INWORK", "工作中", "UNDER_REVIEW", "审阅中",
                 "RELEASED", "已发布", "OBSOLETE", "已废弃", "ARCHIVED", "已归档"));
@@ -651,6 +658,10 @@ public class ReportServiceImpl implements ReportService {
         }
     }
 
+    /**
+     * Resolves period and organisation. The default is the last 30 days, and lower-level
+     * organisations are included.
+     */
     private Ctx ctx(Query q) {
         LocalDate to = q == null || q.to() == null ? LocalDate.now() : q.to();
         LocalDate from = q == null || q.from() == null ? to.minusDays(29) : q.from();

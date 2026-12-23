@@ -73,6 +73,10 @@ public class RefInspectionServiceImpl implements RefInspectionService {
         return out;
     }
 
+    /**
+     * Checks all references of one domain against its source system and marks those that no longer
+     * exist. Other answers count as unknown and change nothing.
+     */
     private DomainResultVO inspect(SysRefDomain d) {
         if (!StringUtils.hasText(d.getSysCode())) {
             return new DomainResultVO(d.getDomainCode(), null, 0, 0, 0, 0, "未登记源系统（人工维护的引用无从回源）");
@@ -121,6 +125,10 @@ public class RefInspectionServiceImpl implements RefInspectionService {
         return new DomainResultVO(d.getDomainCode(), d.getSysCode(), checked, stale, recovered, unknown, null);
     }
 
+    /**
+     * Asks the source system whether one object exists. Returns the HTTP status, or -1 when the call
+     * failed.
+     */
     private int probe(SysExternalSystem sys, SysObjectRef r) {
         String url = sys.getBaseUrl().replaceAll("/+$", "") + "/plm/refs/"
                 + URLEncoder.encode(r.getRefType(), StandardCharsets.UTF_8) + "/"

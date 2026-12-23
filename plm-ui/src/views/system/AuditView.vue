@@ -16,6 +16,7 @@ const rows = ref([])
 const total = ref(0)
 const q = ref({ current: 1, size: 50, actorType: '', targetType: '', action: '', username: '', keyword: '', range: null })
 
+/** Empty filters are left out of the request. */
 async function load() {
   loading.value = true
   try {
@@ -42,6 +43,7 @@ function search() {
 
 const detail = ref({ visible: false, row: null })
 
+/** Formats JSON details; other text is shown unchanged. */
 function pretty(s) {
   if (!s) return '（无）'
   try {

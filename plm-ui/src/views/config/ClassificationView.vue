@@ -39,6 +39,7 @@ function blank() {
 
 const tree = computed(() => build(rows.value, null))
 
+/** Builds the tree from flat rows. */
 function build(list, parentId) {
   return list
     .filter((r) => (r.parentId || null) === (parentId || null))
@@ -48,6 +49,7 @@ function build(list, parentId) {
 
 const current = computed(() => rows.value.find((r) => r.id === currentId.value) || null)
 
+/** Excludes the node itself and its descendants, which would create a cycle. */
 const parentOptions = computed(() => {
   // ★ 可选父节点里排除自己和自己的子孙 —— 这只是体验（后端还会再拦一次），
   //   但少了这一层，用户每次都会先撞上一次"移动失败"，然后才知道不能拖。
@@ -56,6 +58,7 @@ const parentOptions = computed(() => {
   return rows.value.filter((r) => !banned.has(r.id))
 })
 
+/** Ids of all nodes below the given one. */
 function descendantIds(id) {
   const out = []
   const walk = (pid) => rows.value.filter((r) => (r.parentId || null) === pid)
@@ -178,6 +181,7 @@ async function searchParts() {
   picker.value.options = page?.records || page?.list || []
 }
 
+/** Moves the selected parts into the current class. */
 async function onAssign() {
   if (!picker.value.selected.length) {
     ElMessage.warning('至少选一个物料')

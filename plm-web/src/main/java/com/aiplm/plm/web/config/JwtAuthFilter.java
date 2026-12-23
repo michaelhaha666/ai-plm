@@ -1,5 +1,6 @@
 package com.aiplm.plm.web.config;
 
+import com.aiplm.plm.core.service.AuthService;
 import com.aiplm.plm.common.constant.TenantContext;
 import com.aiplm.plm.common.constant.UserContext;
 import com.aiplm.plm.common.exception.BizException;
@@ -72,10 +73,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     );
 
     private final JwtTokenService jwtTokenService;
+    private final AuthService authService;
     private final SecurityProperties props;
     private final ObjectMapper objectMapper;
     private final Environment environment;
 
+    /**
+     * Refuses to start when a development bypass is enabled outside the dev profile or on a public
+     * demo.
+     */
     @PostConstruct
     void verifyDevBypassSafety() {
         if (props.isPublicDemo() && (props.isDevHeaderAuth() || props.isAclBootstrapAllow())) {
@@ -122,6 +128,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     }
                     TenantContext.set(user.tenantId() == null ? TenantContext.DEFAULT_TENANT_ID : user.tenantId());
                     UserContext.set(user.userId());
+                    authService.assertActive(user.userId());
                     filterChain.doFilter(request, response);
                     return;
                 } catch (BizException e) {

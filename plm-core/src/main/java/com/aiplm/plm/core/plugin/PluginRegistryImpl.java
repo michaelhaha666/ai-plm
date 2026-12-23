@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+/** Resolves plugins registered in {@code sys_plugin} to their implementations. */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -136,6 +137,7 @@ public class PluginRegistryImpl implements PluginRegistry {
 
     // ------------------------------------------------------------------
 
+    /** Enabled plugins of one type, lowest priority number first. */
     private List<SysPlugin> enabledRows(String pluginType) {
         if (!StringUtils.hasText(pluginType)) {
             return List.of();
@@ -184,6 +186,10 @@ public class PluginRegistryImpl implements PluginRegistry {
         return Optional.of((T) bean);
     }
 
+    /**
+     * Finds the implementation by bean name first, then by class name; returns null when it is not
+     * installed.
+     */
     private Object resolveBean(SysPlugin p) {
         if (!StringUtils.hasText(p.getImplRef())) {
             return null;

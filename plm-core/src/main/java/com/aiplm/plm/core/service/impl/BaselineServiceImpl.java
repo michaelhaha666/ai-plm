@@ -454,6 +454,10 @@ public class BaselineServiceImpl implements BaselineService {
                 .eq(BomSnapshot::getStructureId, structureId).last("LIMIT 1"));
     }
 
+    /**
+     * Builds the view. {@code withNotes} adds hints on what still blocks freezing; lists skip them
+     * because each hint costs extra queries.
+     */
     private BaselineVO toVO(BomBaseline b, boolean withNotes) {
         Part part = b.getPartId() == null ? null : lookup.partsByIds(List.of(b.getPartId())).get(b.getPartId());
         PartRevision rev = b.getPartRevisionId() == null ? null

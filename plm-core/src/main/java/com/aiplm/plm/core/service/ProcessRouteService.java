@@ -22,6 +22,7 @@ public interface ProcessRouteService {
 
     void delete(String routeCode);
 
+    /** Pages through routes; every filter is optional. */
     PageResult<ProcessRouteVO> page(long current, long size, String keyword, String stateCode,
                                     String routeType, Long partId);
 

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+/** Lists the database tables with their estimated size. */
 @Service
 public class PlatformServiceImpl implements PlatformService {
 

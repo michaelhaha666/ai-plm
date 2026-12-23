@@ -42,6 +42,7 @@ import java.util.Map;
 
 import static com.aiplm.plm.core.service.AuditService.kv;
 
+/** Structure headers: one for each part revision and view. */
 @Service
 @RequiredArgsConstructor
 public class BomStructureServiceImpl implements BomStructureService {
@@ -102,6 +103,10 @@ public class BomStructureServiceImpl implements BomStructureService {
         }
     }
 
+    /**
+     * Returns the structure for a revision and view, creating it if needed. The parent revision must
+     * be released. {@code created[0]} reports which case applied.
+     */
     private BomStructureVO doOpenOrCreate(CreateStructureCmd cmd, boolean[] created) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.CREATE);
         long tenantId = TenantContext.get();
@@ -284,6 +289,7 @@ public class BomStructureServiceImpl implements BomStructureService {
 
     // ------------------------------------------------------------------
 
+    /** View of one structure with its live line count. */
     private BomStructureVO toVO(BomStructure s) {
         // 行数实时算：node_count 是"展开后的节点数"（含多级），
         // 与"本结构下的直接行数"不是一回事，用它显示行数会让人以为丢了数据
@@ -312,6 +318,7 @@ public class BomStructureServiceImpl implements BomStructureService {
                 dimOrGeneric(s.getSiteCode()), dimOrGeneric(s.getLineCode()));
     }
 
+    /** Same as {@code toVO} for a list, with batch lookups instead of queries per row. */
     private List<BomStructureVO> toVOs(List<BomStructure> list) {
         List<BomStructureVO> out = new ArrayList<>(list.size());
         if (list.isEmpty()) {

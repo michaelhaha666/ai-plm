@@ -43,6 +43,7 @@ const evalCtx = ref('{\n  "docCategory": "DRAWING",\n  "securityLevel": "SECRET"
 const evalResult = ref(null)
 const evalLoading = ref(false)
 
+/** Evaluates the policies for a sample context without side effects. */
 async function runEval() {
   let ctx
   try {

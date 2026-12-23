@@ -40,6 +40,7 @@ const SOURCES = [
   { value: 'DB', label: '加密存库（改完即生效）' }
 ]
 
+/** Converts a model to form values. The secret is never sent to the browser, so its field starts empty. */
 function toForm(m) {
   return {
     baseUrl: m.baseUrl || '',
@@ -69,6 +70,7 @@ async function load() {
   }
 }
 
+/** Saves one model. An empty secret field keeps the stored secret. */
 async function save(m) {
   const f = forms[m.pluginCode]
   saving.value = m.pluginCode

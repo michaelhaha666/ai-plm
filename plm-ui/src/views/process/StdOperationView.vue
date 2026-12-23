@@ -93,6 +93,10 @@ function openEdit(row) {
   dlg.value = true
 }
 
+/**
+ * Creates or updates a standard operation. Outsourced ones need a run time because it determines the
+ * lead time.
+ */
 async function submit() {
   if (!form.value.opCode?.trim() || !form.value.opName?.trim()) {
     ElMessage.warning('请填写标准工序编码与名称')

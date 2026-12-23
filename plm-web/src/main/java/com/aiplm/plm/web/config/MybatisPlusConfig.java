@@ -16,6 +16,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class MybatisPlusConfig {
 
+    private static final long MAX_PAGE_SIZE = 500L;
+
+    /** Registers the SQL interceptors. */
     @Bean
     public MybatisPlusInterceptor mybatisPlusInterceptor() {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
@@ -28,7 +31,10 @@ public class MybatisPlusConfig {
         interceptor.addInnerInterceptor(new BlockAttackInnerInterceptor());
 
         // 分页必须最后加
-        interceptor.addInnerInterceptor(new PaginationInnerInterceptor(DbType.MYSQL));
+        PaginationInnerInterceptor paging = new PaginationInnerInterceptor(DbType.MYSQL);
+        // Upper bound for one page. It also covers size=-1, which would otherwise return the whole table.
+        paging.setMaxLimit(MAX_PAGE_SIZE);
+        interceptor.addInnerInterceptor(paging);
 
         return interceptor;
     }

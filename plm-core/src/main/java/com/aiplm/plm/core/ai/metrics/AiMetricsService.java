@@ -98,6 +98,7 @@ public class AiMetricsService {
 
     // ==================================================================
 
+    /** Usage and acceptance figures of the AI features over the last {@code days} days. */
     public Metrics metrics(int days) {
         requireView();
         int d = Math.max(1, Math.min(days, 366));
@@ -204,6 +205,7 @@ public class AiMetricsService {
 
     // ==================================================================
 
+    /** Acceptance figures of one operation, used to judge whether its autonomy level should change. */
     static OpEvidence evidence(AutonomyVO p, Map<String, Object> r, boolean demoteRuleReady) {
         int total = num(r.get("total"));
         int confirmed = num(r.get("confirmed"));

@@ -30,6 +30,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
+/**
+ * Capability switches. A capability takes effect only if it is enabled, implemented, and all its
+ * dependencies are enabled.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -258,6 +262,10 @@ public class CapabilityServiceImpl implements CapabilityService {
 
     // ------------------------------------------------------------------
 
+    /**
+     * View with the effective state: a capability is effective only if it is enabled, not reserved,
+     * and all its dependencies are enabled.
+     */
     private CapabilityVO toVO(SysCapability c, Map<String, SysCapability> byCode) {
         List<String> deps = splitCodes(c.getDependsOn());
         List<String> missing = new ArrayList<>();
@@ -319,6 +327,7 @@ public class CapabilityServiceImpl implements CapabilityService {
                 + " 类型的插件并指向可用实现）";
     }
 
+    /** Dependencies that are missing or disabled. */
     private List<String> missingDependencies(SysCapability cap, long tenantId) {
         List<String> deps = splitCodes(cap.getDependsOn());
         if (deps.isEmpty()) {

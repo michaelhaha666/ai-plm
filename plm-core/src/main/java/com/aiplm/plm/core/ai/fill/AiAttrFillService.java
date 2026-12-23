@@ -107,6 +107,10 @@ public class AiAttrFillService {
         return fill(partNumber, FileTextService.focus(e.text(), MAX_TEXT_CHARS));
     }
 
+    /**
+     * Extracts attribute values from free text and stores them as a draft. The user needs UPDATE
+     * permission on parts before the model is called; the part itself is not changed here.
+     */
     public FillResult fill(String partNumber, String text) {
         if (!StringUtils.hasText(partNumber) || !StringUtils.hasText(text)) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "物料编码与原文都不能为空");

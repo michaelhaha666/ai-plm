@@ -120,6 +120,7 @@ public class OpenAiCompatibleLlmProvider implements LlmProviderSpi {
 
     // ------------------------------------------------------------------
 
+    /** Builds the chat-completions request body, including tool definitions and earlier tool calls. */
     private ObjectNode buildBody(String model, int maxTokens, LlmTypes.Request req) {
         ObjectNode root = objectMapper.createObjectNode();
         root.put("model", model);
@@ -164,6 +165,10 @@ public class OpenAiCompatibleLlmProvider implements LlmProviderSpi {
         return root;
     }
 
+    /**
+     * Parses the reply. Anything that is not the expected shape becomes an {@code LlmCallException}
+     * with a shortened body.
+     */
     private LlmTypes.Response parse(String body, String requestedModel) throws LlmCallException {
         JsonNode root;
         try {

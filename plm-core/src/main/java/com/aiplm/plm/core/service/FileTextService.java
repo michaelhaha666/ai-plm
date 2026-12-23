@@ -63,6 +63,10 @@ public class FileTextService {
                             int pages, String note) {
     }
 
+    /**
+     * Extracts readable text from a file. An unsupported, too large or text-free file gives an
+     * explanatory note, not an error.
+     */
     public Extracted extract(Long fileId) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.FILE, PermBits.READ);
         VaultFile f = vaultFileService.require(fileId);
@@ -83,6 +87,10 @@ public class FileTextService {
                 "." + ext + " 不支持读取正文（支持 PDF 文字层与 txt / md / csv）");
     }
 
+    /**
+     * Reads the text layer of the first pages. A PDF without a text layer is reported as probably
+     * scanned.
+     */
     private Extracted pdf(VaultFile f, String ext) {
         try (PDDocument doc = Loader.loadPDF(vaultFileService.read(f.getId()))) {
             int total = doc.getNumberOfPages();

@@ -138,6 +138,10 @@ public class AiClassificationService {
     // 1. 分类树起草（L2）
     // ==================================================================
 
+    /**
+     * Proposes a classification tree from the names of unclassified parts. Terms are counted in
+     * code; the model only groups them, and the result is a draft to be confirmed.
+     */
     public TreeDraftResult draftTree() {
         capabilityService.requireEffective(CAP);
         aclService.requireDomainPerm(UserContext.get(), AclTargets.MD, PermBits.UPDATE);
@@ -264,6 +268,10 @@ public class AiClassificationService {
     // 2. 物料分类建议（L1）
     // ==================================================================
 
+    /**
+     * Suggests leaf classes for one part. Similar classified parts vote on the candidates; the model
+     * may only choose among them.
+     */
     public SuggestResult suggestForPart(Long partId) {
         capabilityService.requireEffective(CAP);
         aclService.requireDomainPerm(UserContext.get(), AclTargets.PART, PermBits.READ);

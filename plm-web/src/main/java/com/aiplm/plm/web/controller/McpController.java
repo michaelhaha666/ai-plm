@@ -176,6 +176,10 @@ public class McpController {
         return r;
     }
 
+    /**
+     * Handles {@code tools/call}. The key's scope list is checked first, then the permissions of the
+     * user behind the key.
+     */
     private ObjectNode toolsCall(ApiKeyService.Principal p, JsonNode params) {
         String name = params.path("name").asText(null);
         if (name == null) {

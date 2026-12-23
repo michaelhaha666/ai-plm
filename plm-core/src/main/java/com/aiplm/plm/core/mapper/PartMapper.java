@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
+/** Data access for {@code part}. */
 public interface PartMapper extends BaseMapper<Part> {
 
     /**

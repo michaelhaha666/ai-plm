@@ -10,13 +10,11 @@ export const authApi = {
   /**
    * 改口令。
    *
-   * 注意这里用 params 而不是 body —— 后端签名是
-   * {@code @RequestParam String oldPassword, @RequestParam String newPassword}。
-   * 发成 JSON body 会得到"必填参数缺失"，且因为 HTTP 是 400/200 的差别，
-   * 排查时很容易误以为是自己传错了字段名。
+   * Sent in the request body, never as query parameters: URLs are written to
+   * proxy and access logs, and a password must not end up there.
    */
   changePassword: (oldPassword, newPassword) =>
-    request.post('/auth/password', null, { params: { oldPassword, newPassword } })
+    request.post('/auth/password', { oldPassword, newPassword })
 }
 
 /* ---------------------------------------------------------------------------

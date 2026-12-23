@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Update;
 
 import java.util.Collection;
 
+/** Data access for {@code bom_structure}. */
 public interface BomStructureMapper extends BaseMapper<BomStructure> {
 
     /**

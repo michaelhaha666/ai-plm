@@ -47,6 +47,10 @@ final class EndpointGuard {
     private EndpointGuard() {
     }
 
+    /**
+     * Rejects model endpoints that point to a cloud metadata service, by name or by resolved
+     * address. Private addresses stay allowed because on-premise models live there.
+     */
     static void assertAllowed(URI uri) throws LlmCallException {
         String host = uri.getHost();
         if (host == null || host.isBlank()) {

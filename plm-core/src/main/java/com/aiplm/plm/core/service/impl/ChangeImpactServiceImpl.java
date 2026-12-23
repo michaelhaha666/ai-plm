@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+/** Impact table of a change and its Excel export. */
 @Service
 public class ChangeImpactServiceImpl implements ChangeImpactService {
 
@@ -102,6 +103,7 @@ public class ChangeImpactServiceImpl implements ChangeImpactService {
                 summary(rows, evaluated, candidates, riskCounts));
     }
 
+    /** One-paragraph summary of the impact table. */
     static String summary(List<Row> rows, int evaluated, int candidates, Map<String, Integer> riskCounts) {
         if (rows.isEmpty()) {
             return "本单还没有影响项，也没有可反查的物料（先加入至少一个物料类影响项，或选反查种子件）。";
@@ -145,6 +147,7 @@ public class ChangeImpactServiceImpl implements ChangeImpactService {
         }
     }
 
+    /** Writes one sheet of the export: scope line, header, then rows. */
     private static void sheet(XSSFWorkbook wb, CellStyle head, String name, String scope, List<Row> rows, boolean evaluated) {
         Sheet sh = wb.createSheet(name);
         sh.createRow(0).createCell(0).setCellValue(scope);

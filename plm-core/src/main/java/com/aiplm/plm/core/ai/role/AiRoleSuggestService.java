@@ -77,6 +77,10 @@ public class AiRoleSuggestService {
                          List<String> blocked, DraftService.DraftVO draft, String modelRef, String promptVersion) {
     }
 
+    /**
+     * Suggests roles for a user from a job description. Administrator roles and roles that do not
+     * exist are filtered out, and the result is only a draft for an administrator to confirm.
+     */
     public Result suggest(Long userId, String jobText) {
         capabilityService.requireEffective(CAP);
         aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.MANAGE_PERM);

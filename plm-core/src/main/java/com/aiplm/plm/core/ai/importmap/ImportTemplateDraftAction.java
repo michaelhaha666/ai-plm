@@ -147,6 +147,10 @@ public class ImportTemplateDraftAction implements DraftAction {
 
     // ------------------------------------------------------------------
 
+    /**
+     * Turns the confirmed payload into concrete template columns and re-validates it, because the
+     * draft may have been edited or the base template changed since.
+     */
     private Plan plan(JsonNode payload) {
         String code = payload.path("baseTplCode").asText("");
         SysImportTemplate base = templateService.list().stream().filter(t -> code.equals(t.getTplCode())).findFirst()

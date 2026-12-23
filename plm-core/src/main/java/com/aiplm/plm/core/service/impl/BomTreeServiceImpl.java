@@ -52,6 +52,7 @@ import java.util.Set;
 
 import static com.aiplm.plm.core.service.AuditService.kv;
 
+/** Edits BOM lines and expands the tree. Every edit marks the content fingerprint as outdated. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -192,6 +193,10 @@ public class BomTreeServiceImpl implements BomTreeService {
         }
     }
 
+    /**
+     * Adds one line after checking the editable state, child state and cycles, and assigns a line
+     * number.
+     */
     private BomLineVO doAddLine(AddBomLineCmd cmd) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.UPDATE);
         long tenantId = TenantContext.get();
@@ -285,6 +290,10 @@ public class BomTreeServiceImpl implements BomTreeService {
         }
     }
 
+    /**
+     * Adds many lines with batch lookups and a single counter refresh. There is no cycle check here:
+     * the importer checks the whole tree before calling it.
+     */
     private List<Long> doAddLinesBulk(Long structureId, List<AddBomLineCmd> cmds) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.UPDATE);
         List<Long> out = new ArrayList<>();
@@ -404,6 +413,7 @@ public class BomTreeServiceImpl implements BomTreeService {
         }
     }
 
+    /** Updates the given fields of a line. A {@code childRevisionId} of 0 removes the revision lock. */
     private BomLineVO doUpdateLine(Long lineId, UpdateBomLineCmd cmd) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.UPDATE);
         BomLine line = requireLine(lineId);
@@ -436,7 +446,10 @@ public class BomTreeServiceImpl implements BomTreeService {
         if (cmd.childRevisionId() != null) {
             if (cmd.childRevisionId() == 0L) {
                 // 解除锁定 → 回到"跟随最新"，解析缓存要同步重置
-                patch.setChildRevisionId(null);
+                // updateById skips null fields, so clearing the lock needs an explicit SET ... = NULL.
+                lineMapper.update(null, Wrappers.<BomLine>lambdaUpdate()
+                        .eq(BomLine::getId, line.getId())
+                        .set(BomLine::getChildRevisionId, null));
                 patch.setResolvedRevisionId(lookup.resolveLatestRevisionId(line.getChildPartId()));
             } else {
                 PartRevision cr = lookup.requireRevision(cmd.childRevisionId());
@@ -466,12 +479,13 @@ public class BomTreeServiceImpl implements BomTreeService {
     @Transactional(rollbackFor = Exception.class)
     public void deleteLine(Long lineId) {
         try (var scope = auditService.scope()) {
-            doDeleteLine(lineId);
-            auditService.human("DELETE_LINE", AclTargets.BOM, null, null, kv("lineId", lineId));
+            Long structureId = doDeleteLine(lineId);
+            auditService.human("DELETE_LINE", AclTargets.BOM, structureId, null, kv("lineId", lineId));
         }
     }
 
-    private void doDeleteLine(Long lineId) {
+    /** Soft-deletes the line and returns the id of the structure it belonged to (needed by the audit record). */
+    private Long doDeleteLine(Long lineId) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.UPDATE);
         BomLine line = requireLine(lineId);
         BomStructure structure = structureService.require(line.getStructureId());
@@ -488,6 +502,7 @@ public class BomTreeServiceImpl implements BomTreeService {
 
         fingerprintService.markDirty(structure.getId());
         refreshCounters(structure.getId());
+        return structure.getId();
     }
 
     @Override
@@ -499,6 +514,10 @@ public class BomTreeServiceImpl implements BomTreeService {
         }
     }
 
+    /**
+     * Renumbers lines to the requested order in two steps, because the unique line number would
+     * collide in one.
+     */
     private void doReorder(Long structureId, ReorderLinesCmd cmd) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.UPDATE);
         BomStructure structure = structureService.require(structureId);
@@ -774,6 +793,7 @@ public class BomTreeServiceImpl implements BomTreeService {
         }
     }
 
+    /** Converts a walk node to a tree node with part and revision data. */
     private BomTreeNodeVO toTreeNode(BomWalkSupport.WalkNode n, Part child, PartRevision resolvedRev) {
         BomTreeNodeVO vo = new BomTreeNodeVO();
         vo.setLineId(n.lineId());
@@ -800,6 +820,7 @@ public class BomTreeServiceImpl implements BomTreeService {
         return vo;
     }
 
+    /** Converts lines with batch lookups of parts and revisions. */
     private List<BomLineVO> toLineVOs(List<BomLine> rows) {
         List<BomLineVO> out = new ArrayList<>(rows.size());
         if (rows.isEmpty()) {

@@ -134,6 +134,10 @@ public class IntegrationJobWorker {
         }
     }
 
+    /**
+     * Sends due messages in batches. One run at a time in this process, and the cluster lock keeps
+     * other instances out.
+     */
     private void drain(String trigger) {
         if (!draining.compareAndSet(false, true)) {
             return;

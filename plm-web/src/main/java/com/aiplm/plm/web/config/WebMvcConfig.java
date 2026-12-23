@@ -73,6 +73,10 @@ public class WebMvcConfig implements WebMvcConfigurer {
         configurer.setDefaultTimeout(asyncTimeoutMs);
     }
 
+    /**
+     * Allows browser calls from local development servers only. In production nginx serves UI and
+     * API from one origin.
+     */
     @Bean
     public FilterRegistrationBean<CorsFilter> corsFilter() {
         CorsConfiguration cfg = new CorsConfiguration();

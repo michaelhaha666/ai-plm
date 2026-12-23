@@ -72,6 +72,7 @@ function jsonHint(v) {
   }
 }
 
+/** An empty sequence is refused here because it would make revising fail without a clear message. */
 async function submit() {
   const f = form.value
   if (!f.ruleCode) return ElMessage.warning('规则编码必填')

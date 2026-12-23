@@ -1,5 +1,9 @@
 package com.aiplm.plm.web.controller;
 
+import com.aiplm.plm.common.constant.UserContext;
+import com.aiplm.plm.common.constant.PermBits;
+import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.common.model.R;
 import com.aiplm.plm.core.dto.BomDiffVO;
 import com.aiplm.plm.core.dto.ExecuteSubstitutionCmd;
@@ -32,10 +36,21 @@ public class BomDiffController {
 
     private final BomDiffService diffService;
     private final BomSubstituteService substituteService;
+    private final AclService aclService;
 
-    public BomDiffController(BomDiffService diffService, BomSubstituteService substituteService) {
+    public BomDiffController(BomDiffService diffService, BomSubstituteService substituteService,
+                             AclService aclService) {
         this.diffService = diffService;
         this.substituteService = substituteService;
+        this.aclService = aclService;
+    }
+
+    /**
+     * Permission gate for this controller. It sits here rather than in the services because jobs and
+     * other services reuse the same read methods without a signed-in user.
+     */
+    private void requireBom(long perm) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, perm);
     }
 
     /**
@@ -49,6 +64,7 @@ public class BomDiffController {
     @GetMapping("/diff")
     public R<BomDiffVO> diffStructures(@RequestParam Long fromStructureId,
                                        @RequestParam Long toStructureId) {
+        requireBom(PermBits.READ);
         return R.ok(diffService.diffStructures(fromStructureId, toStructureId));
     }
 
@@ -58,6 +74,7 @@ public class BomDiffController {
                                       @RequestParam String fromRevision,
                                       @RequestParam String toRevision,
                                       @RequestParam(defaultValue = "DESIGN") String viewCode) {
+        requireBom(PermBits.READ);
         return R.ok(diffService.diffRevisions(partId, fromRevision, toRevision, viewCode));
     }
 
@@ -71,21 +88,25 @@ public class BomDiffController {
     /** 某行的候选替代（行级 + 该子件的全局替代 + 所在成组） */
     @GetMapping("/lines/{lineId}/substitute-candidates")
     public R<List<SubstituteVO>> candidates(@PathVariable Long lineId) {
+        requireBom(PermBits.READ);
         return R.ok(substituteService.candidatesForLine(lineId));
     }
 
     @GetMapping("/lines/{lineId}/substitutes")
     public R<List<SubstituteVO>> lineSubstitutes(@PathVariable Long lineId) {
+        requireBom(PermBits.READ);
         return R.ok(substituteService.listByLine(lineId));
     }
 
     @GetMapping("/revisions/{revisionId}/substitute-groups")
     public R<List<SubstituteVO>> groups(@PathVariable Long revisionId) {
+        requireBom(PermBits.READ);
         return R.ok(substituteService.listGroups(revisionId));
     }
 
     @GetMapping("/parts/{partId}/substitutes")
     public R<List<SubstituteVO>> globalSubstitutes(@PathVariable Long partId) {
+        requireBom(PermBits.READ);
         return R.ok(substituteService.listGlobal(partId));
     }
 

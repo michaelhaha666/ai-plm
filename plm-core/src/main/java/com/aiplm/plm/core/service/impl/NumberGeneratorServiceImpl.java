@@ -87,6 +87,7 @@ public class NumberGeneratorServiceImpl implements NumberGeneratorService {
         return number.toString();
     }
 
+    /** Renders one segment of a number rule. */
     private String render(MdNumberSegment segment, String scope) {
         String type = segment.getSegmentType();
         if (type == null) {
@@ -98,7 +99,9 @@ public class NumberGeneratorServiceImpl implements NumberGeneratorService {
             case SegmentType.YEAR -> formatDate(segment, "yyyy");
             case SegmentType.MONTH -> formatDate(segment, "yyyyMM");
             case SegmentType.DAY -> formatDate(segment, "yyyyMMdd");
-            case SegmentType.SERIAL -> nextSerial(segment, scope);
+            // A plain serial is shared by all classes. Passing the scope here would restart it at 1 for
+            // every classified part and collide with numbers already in use.
+            case SegmentType.SERIAL -> nextSerial(segment, null);
             case SegmentType.SEQ_OF_TYPE -> nextSerial(segment, scope);
             default -> throw unsupported(segment);
         };
@@ -144,7 +147,9 @@ public class NumberGeneratorServiceImpl implements NumberGeneratorService {
         }
         long next;
 
-        if (domainKey != null && !domainKey.equals(segment.getResetKey())) {
+        // Read the key under the lock: the segment was loaded before it, so two requests arriving at the
+        // start of a period would both see the old key, both reset, and both return the first number.
+        if (domainKey != null && !domainKey.equals(segmentMapper.lockResetKey(segment.getId()))) {
             // 跨周期（跨年/跨月/跨日）重置回起点
             next = start;
             segmentMapper.resetCurrentValue(segment.getId(), next, domainKey);

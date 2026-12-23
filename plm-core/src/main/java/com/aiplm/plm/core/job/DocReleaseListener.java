@@ -37,6 +37,10 @@ public class DocReleaseListener {
     private final DocDistributionService distributionService;
     private final DocDistributionTargetMapper targetMapper;
 
+    /**
+     * Starts automatic distribution after a release, unless this revision has already been
+     * distributed.
+     */
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onReleased(DocReleasedEvent event) {

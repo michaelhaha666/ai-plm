@@ -63,6 +63,10 @@ public class PartSimilarityService {
                                 String level, List<String> reasons) {
     }
 
+    /**
+     * Finds parts with a similar name: full-text recall first, then scoring by shared n-grams and
+     * matching specifications.
+     */
     public List<SimilarPartVO> similar(String name, Long typeId, Long excludeId, int limit) {
         if (!StringUtils.hasText(name) || name.trim().length() < 2) {
             return List.of();

@@ -58,6 +58,7 @@ async function loadThreshold() {
   }
 }
 
+/** Recalculates the statistics of all parts. */
 async function rebuild() {
   rebuilding.value = true
   try {

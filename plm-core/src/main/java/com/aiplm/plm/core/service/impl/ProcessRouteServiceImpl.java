@@ -733,6 +733,7 @@ public class ProcessRouteServiceImpl implements ProcessRouteService {
         }
     }
 
+    /** Copies the given fields to an operation and validates them; fields left out stay unchanged. */
     private void applyOperation(ProcessOperation op, ProcessRouteCmd.SaveOperation cmd, ProcessRoute r) {
         if (cmd.opName() != null) {
             op.setOpName(cmd.opName().trim());
@@ -776,6 +777,7 @@ public class ProcessRouteServiceImpl implements ProcessRouteService {
         op.setUpdatedBy(UserContext.get());
     }
 
+    /** Copies the given fields to a step. */
     private void applyStep(ProcessStep s, ProcessRouteCmd.SaveStep cmd) {
         if (cmd == null) {
             return;
@@ -796,6 +798,7 @@ public class ProcessRouteServiceImpl implements ProcessRouteService {
         s.setUpdatedBy(UserContext.get());
     }
 
+    /** Copies the given fields to a material line and validates the quantity. */
     private void applyLine(ProcessBomLine line, ProcessRouteCmd.SaveLine cmd, PartRevision childRev) {
         if (cmd == null) {
             return;
@@ -865,6 +868,7 @@ public class ProcessRouteServiceImpl implements ProcessRouteService {
         }
     }
 
+    /** Soft-deletes an operation together with its steps and material lines. */
     private void cascadeDeleteOperation(Long operationId, long del) {
         ProcessOperation op = opMapper.selectById(operationId);
         if (op != null) {
@@ -925,6 +929,7 @@ public class ProcessRouteServiceImpl implements ProcessRouteService {
                 .setScale(2, RoundingMode.HALF_UP);
     }
 
+    /** Builds the route view with operations, steps and materials nested. */
     private ProcessRouteVO toVo(ProcessRoute r, List<ProcessOperation> ops, List<ProcessStep> steps,
                                 List<ProcessBomLine> lines) {
         Part part = null;

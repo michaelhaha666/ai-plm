@@ -48,6 +48,7 @@ async function openIssue() {
   }
 }
 
+/** Issues a key. The response is the only time the plain key is available. */
 async function submitIssue() {
   if (!form.value.keyName.trim() || !form.value.userId) {
     ElMessage.warning('名称与"以谁的身份运行"都必填')

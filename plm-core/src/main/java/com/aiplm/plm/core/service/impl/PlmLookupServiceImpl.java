@@ -26,6 +26,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+/**
+ * Batch lookups of parts, revisions and views, shared by the BOM services to avoid queries per
+ * row.
+ */
 @Service
 @RequiredArgsConstructor
 public class PlmLookupServiceImpl implements PlmLookupService {

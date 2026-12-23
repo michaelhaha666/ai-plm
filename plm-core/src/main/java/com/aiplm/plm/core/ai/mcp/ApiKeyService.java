@@ -79,6 +79,7 @@ public class ApiKeyService {
     public record Principal(Long keyId, Long tenantId, Long userId, Set<String> scopes) {
     }
 
+    /** Issues a key for a user. The plain key is returned only here; the database keeps its hash. */
     public IssuedKey issue(String keyName, Long userId, Integer expiresInDays, String scopes, String purpose) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.MANAGE_PERM);
         if (!StringUtils.hasText(keyName)) {
@@ -127,6 +128,7 @@ public class ApiKeyService {
         return new IssuedKey(k.getId(), k.getKeyName(), userId, token, k.getTokenPrefix(), normalizedScopes, expiresAt);
     }
 
+    /** All keys of the tenant, without any secret material. */
     public List<KeyView> list() {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.MANAGE_PERM);
         List<SysApiKey> rows = keyMapper.selectList(Wrappers.<SysApiKey>lambdaQuery()
@@ -160,6 +162,7 @@ public class ApiKeyService {
                 .stream().map(u -> new UserOption(u.getId(), u.getUsername(), u.getDisplayName())).toList();
     }
 
+    /** Revokes a key at once. The row is kept for the audit trail. */
     public void revoke(Long id, String reason) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.MANAGE_PERM);
         SysApiKey k = id == null ? null : keyMapper.selectById(id);

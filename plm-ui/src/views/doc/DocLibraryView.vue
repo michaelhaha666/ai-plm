@@ -20,6 +20,7 @@ const total = ref(0)
 const loading = ref(false)
 const uploadVisible = ref(false)
 
+/** Builds the folder tree from flat rows. */
 const folderTree = computed(() => {
   const byId = new Map(folders.value.map((f) => [f.id, { ...f, children: [] }]))
   const roots = []
@@ -35,6 +36,7 @@ async function loadFolders() {
   }
 }
 
+/** Loads one page with the current filters. */
 async function load() {
   loading.value = true
   try {

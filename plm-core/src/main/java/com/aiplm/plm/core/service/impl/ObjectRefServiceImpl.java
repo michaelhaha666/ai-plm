@@ -35,6 +35,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+/** References to objects in external systems, and the domains they belong to. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -280,6 +281,7 @@ public class ObjectRefServiceImpl implements ObjectRefService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public RefDomainVO saveDomain(SaveRefDomainCmd cmd) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.MD, PermBits.UPDATE);
         long tenantId = TenantContext.get();
         String code = cmd.domainCode() == null ? "" : cmd.domainCode().trim().toUpperCase();
         if (code.isBlank()) {
@@ -318,6 +320,7 @@ public class ObjectRefServiceImpl implements ObjectRefService {
 
     @Override
     public RefDomainVO setDomainEnabled(Long id, boolean enabled) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.MD, PermBits.UPDATE);
         long tenantId = TenantContext.get();
         SysRefDomain d = requireDomainById(tenantId, id);
         if (Boolean.TRUE.equals(d.getIsLocalAuthority()) && !enabled) {
@@ -337,6 +340,7 @@ public class ObjectRefServiceImpl implements ObjectRefService {
 
     @Override
     public void deleteDomain(Long id) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.MD, PermBits.UPDATE);
         long tenantId = TenantContext.get();
         SysRefDomain d = requireDomainById(tenantId, id);
         long used = refMapper.selectCount(Wrappers.<SysObjectRef>lambdaQuery()
@@ -455,6 +459,7 @@ public class ObjectRefServiceImpl implements ObjectRefService {
         return m;
     }
 
+    /** Adds availability and the reason when a domain cannot be used. */
     private RefDomainVO toDomainVO(SysRefDomain d, Set<String> effectiveCaps) {
         boolean capOk = !StringUtils.hasText(d.getCapabilityCode())
                 || effectiveCaps.contains(d.getCapabilityCode());

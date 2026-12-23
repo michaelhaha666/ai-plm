@@ -55,6 +55,7 @@ async function loadLogs() {
   }
 }
 
+/** Executes an approved ECO: every affected object is revised in one transaction. */
 async function execute(row) {
   if (row.pendingCount > 0) {
     return ElMessage.warning(`还有 ${row.pendingCount} 项未处置，后端会拒绝执行（UC-CHG-04 AC-1）`)
@@ -81,6 +82,7 @@ async function execute(row) {
   }
 }
 
+/** Records the verification result. Cancelling the prompt returns null, an empty comment does not. */
 async function verify(row, pass) {
   const { value } = await ElMessageBox.prompt(pass ? '验证通过（留空可不填意见）' : '验证不通过的原因', '验证', {
     inputPlaceholder: '意见', inputValue: ''

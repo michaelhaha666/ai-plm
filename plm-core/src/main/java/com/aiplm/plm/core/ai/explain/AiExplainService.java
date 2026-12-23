@@ -160,6 +160,10 @@ public class AiExplainService {
         return part;
     }
 
+    /**
+     * Shared path for BOM explanations. {@code computed} is the authoritative result; the model may
+     * only describe it, and any code it cites must appear in the evidence taken from that result.
+     */
     private ExplainResult explain(String opCode, String capability, String promptVersion, String systemPrompt,
                                   String userMessage, Part subject, Object computed) {
         int level = autonomyService.levelOf(opCode);
