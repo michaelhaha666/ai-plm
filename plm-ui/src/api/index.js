@@ -692,6 +692,7 @@ export const aiApi = {
   keys: () => request.get('/ai/keys'),
   keyUserOptions: () => request.get('/ai/keys/users'),
   issueKey: (payload) => request.post('/ai/keys', payload),
+  keyLimits: (id, payload) => request.put(`/ai/keys/${id}/limits`, payload),
   revokeKey: (id, reason) => request.post(`/ai/keys/${id}/revoke`, { reason })
 }
 
@@ -1253,4 +1254,146 @@ export const llmSettingsApi = {
 
   /** 改月度预算上限；null = 不设上限 */
   saveBudget: (limitCny) => request.put('/admin/llm-settings/budget', { limitCny })
+}
+
+// Ids are strings throughout: JavaScript cannot hold 64-bit integers.
+
+/** Part applications and duplicate rules. */
+export const partApplicationApi = {
+  page: (params) => request.get('/part-applications', { params }),
+  detail: (id) => request.get(`/part-applications/${id}`),
+  save: (id, payload) => (id ? request.put(`/part-applications/${id}`, payload) : request.post('/part-applications', payload)),
+  /** action: submit / cancel / approve / reject */
+  act: (id, action, comment) => request.post(`/part-applications/${id}/${action}`, { comment })
+}
+
+export const dupRuleApi = {
+  list: () => request.get('/dup-rules'),
+  save: (id, payload) => (id ? request.put(`/dup-rules/${id}`, payload) : request.post('/dup-rules', payload)),
+  remove: (id) => request.delete(`/dup-rules/${id}`),
+  check: (payload) => request.post('/dup-rules/check', payload),
+  scan: () => request.get('/dup-rules/scan', { timeout: 120000 })
+}
+
+export const workbenchApi = {
+  mine: () => request.get('/workbench')
+}
+
+export const docSearchApi = {
+  search: (params) => request.get('/doc-search', { params }),
+  status: () => request.get('/doc-search/status'),
+  rebuild: () => request.post('/doc-search/rebuild')
+}
+
+/** Recycle bin of documents and folders, and permissions of folders. */
+export const docFolderApi = {
+  recycle: () => request.get('/docs/recycle'),
+  restoreDoc: (id) => request.post(`/docs/recycle/docs/${id}/restore`),
+  restoreFolder: (id) => request.post(`/docs/recycle/folders/${id}/restore`),
+  moveDoc: (id, folderId) => request.put(`/docs/${id}/folder`, { folderId }),
+  acl: (id) => request.get(`/docs/folders/${id}/acl`),
+  saveAcl: (id, grants) => request.put(`/docs/folders/${id}/acl`, { grants }),
+  grantees: (id) => request.get(`/docs/folders/${id}/grantees`)
+}
+
+/** Baselines named by a change, comparison export, impact graph and print layouts. */
+export const changeExtraApi = {
+  baselines: (id) => request.get(`/changes/${id}/baselines`),
+  addBaseline: (id, payload) => request.post(`/changes/${id}/baselines`, payload),
+  removeBaseline: (id, refId) => request.delete(`/changes/${id}/baselines/${refId}`),
+  changesOfBaseline: (id) => request.get(`/bom/baselines/${id}/changes`),
+  exportDiff: (fromId, toId) => request.get('/bom/baselines/compare/export', { params: { fromId, toId }, responseType: 'blob' }),
+  graph: (id, seedPartIds) =>
+    request.get(`/changes/${id}/impact/graph`, { params: { seedPartIds: seedPartIds?.length ? seedPartIds.join(',') : undefined } }),
+  printTemplates: (bizType, all) => request.get('/print-templates', { params: { bizType, all } }),
+  savePrintTemplate: (id, payload) => (id ? request.put(`/print-templates/${id}`, payload) : request.post('/print-templates', payload)),
+  removePrintTemplate: (id) => request.delete(`/print-templates/${id}`)
+}
+
+export const processCardApi = {
+  page: (params) => request.get('/process/cards', { params }),
+  generate: (payload) => request.post('/process/cards', payload),
+  detail: (id) => request.get(`/process/cards/${id}`),
+  remove: (id) => request.delete(`/process/cards/${id}`),
+  /** action: submit / approve / reject / obsolete */
+  act: (id, action, comment) => request.post(`/process/cards/${id}/${action}`, { comment }),
+  issue: (id, payload) => request.post(`/process/cards/${id}/issues`, payload),
+  ack: (issueId) => request.post(`/process/cards/issues/${issueId}/ack`),
+  recall: (issueId) => request.post(`/process/cards/issues/${issueId}/recall`),
+  templates: (all) => request.get('/process/cards/templates', { params: { all } }),
+  saveTemplate: (id, payload) => (id ? request.put(`/process/cards/templates/${id}`, payload) : request.post('/process/cards/templates', payload)),
+  removeTemplate: (id) => request.delete(`/process/cards/templates/${id}`)
+}
+
+export const processResourceApi = {
+  page: (params) => request.get('/process/resources', { params }),
+  save: (id, payload) => (id ? request.put(`/process/resources/${id}`, payload) : request.post('/process/resources', payload)),
+  remove: (id) => request.delete(`/process/resources/${id}`),
+  usage: (id) => request.get(`/process/resources/${id}/usage`),
+  ofRoute: (routeId) => request.get(`/process/resources/of-route/${routeId}`),
+  bind: (operationId, payload) => request.post(`/process/resources/of-operation/${operationId}`, payload),
+  unbind: (linkId) => request.delete(`/process/resources/links/${linkId}`),
+  formulas: () => request.get('/process/resources/formulas'),
+  saveFormula: (id, payload) => (id ? request.put(`/process/resources/formulas/${id}`, payload) : request.post('/process/resources/formulas', payload)),
+  removeFormula: (id) => request.delete(`/process/resources/formulas/${id}`),
+  calculate: (id, values) => request.post(`/process/resources/formulas/${id}/calculate`, values)
+}
+
+export const qualityApi = {
+  page: (params) => request.get('/quality/issues', { params }),
+  summary: () => request.get('/quality/summary'),
+  detail: (id) => request.get(`/quality/issues/${id}`),
+  save: (id, payload) => (id ? request.put(`/quality/issues/${id}`, payload) : request.post('/quality/issues', payload)),
+  transition: (id, action, text) => request.post(`/quality/issues/${id}/transition`, { action, text }),
+  requestChange: (id) => request.post(`/quality/issues/${id}/change`),
+  inspections: (params) => request.get('/quality/inspections', { params }),
+  saveInspection: (id, payload) => (id ? request.put(`/quality/inspections/${id}`, payload) : request.post('/quality/inspections', payload)),
+  removeInspection: (id) => request.delete(`/quality/inspections/${id}`),
+  trace: (partId) => request.get(`/quality/trace/${partId}`)
+}
+
+export const projectApi = {
+  page: (params) => request.get('/projects', { params }),
+  detail: (id) => request.get(`/projects/${id}`),
+  save: (id, payload) => (id ? request.put(`/projects/${id}`, payload) : request.post('/projects', payload)),
+  remove: (id) => request.delete(`/projects/${id}`),
+  setMembers: (id, members) => request.put(`/projects/${id}/members`, { members }),
+  transition: (id, action, reason) => request.post(`/projects/${id}/transition`, { action, reason }),
+  tasks: (id) => request.get(`/projects/${id}/tasks`),
+  saveTask: (id, taskId, payload) =>
+    taskId ? request.put(`/projects/${id}/tasks/${taskId}`, payload) : request.post(`/projects/${id}/tasks`, payload),
+  removeTask: (id, taskId) => request.delete(`/projects/${id}/tasks/${taskId}`),
+  setPredecessors: (id, taskId, predecessors) => request.put(`/projects/${id}/tasks/${taskId}/predecessors`, { predecessors }),
+  reschedule: (id) => request.post(`/projects/${id}/reschedule`),
+  report: (taskId, payload) => request.post(`/projects/tasks/${taskId}/report`, payload),
+  deliverables: (id) => request.get(`/projects/${id}/deliverables`),
+  saveDeliverable: (id, deliverableId, payload) =>
+    deliverableId ? request.put(`/projects/${id}/deliverables/${deliverableId}`, payload) : request.post(`/projects/${id}/deliverables`, payload),
+  removeDeliverable: (id, deliverableId) => request.delete(`/projects/${id}/deliverables/${deliverableId}`),
+  submitDeliverable: (deliverableId, payload) => request.post(`/projects/deliverables/${deliverableId}/submit`, payload),
+  reviewDeliverable: (deliverableId, approve, comment) => request.post(`/projects/deliverables/${deliverableId}/review`, { approve, comment }),
+  timesheets: (params) => request.get('/projects/timesheets', { params }),
+  book: (payload) => request.post('/projects/timesheets', payload),
+  submitHours: (from, to) => request.post('/projects/timesheets/submit', { from, to }),
+  reviewHours: (ids, approve, comment) => request.post('/projects/timesheets/review', { ids, approve, comment })
+}
+
+export const configuratorApi = {
+  page: (params) => request.get('/configurator/items', { params }),
+  detail: (id) => request.get(`/configurator/items/${id}`),
+  save: (id, payload) => (id ? request.put(`/configurator/items/${id}`, payload) : request.post('/configurator/items', payload)),
+  remove: (id) => request.delete(`/configurator/items/${id}`),
+  saveVariable: (id, variableId, payload) =>
+    variableId ? request.put(`/configurator/items/${id}/variables/${variableId}`, payload) : request.post(`/configurator/items/${id}/variables`, payload),
+  removeVariable: (id, variableId) => request.delete(`/configurator/items/${id}/variables/${variableId}`),
+  saveRule: (id, ruleId, payload) =>
+    ruleId ? request.put(`/configurator/items/${id}/rules/${ruleId}`, payload) : request.post(`/configurator/items/${id}/rules`, payload),
+  removeRule: (id, ruleId) => request.delete(`/configurator/items/${id}/rules/${ruleId}`),
+  check: (id) => request.get(`/configurator/items/${id}/check`),
+  evaluate: (id, selection) => request.post(`/configurator/items/${id}/evaluate`, selection),
+  createInstance: (id, payload) => request.post(`/configurator/items/${id}/instances`, payload),
+  instances: (params) => request.get('/configurator/instances', { params }),
+  instance: (id) => request.get(`/configurator/instances/${id}`),
+  removeInstance: (id) => request.delete(`/configurator/instances/${id}`),
+  exportInstance: (id) => request.get(`/configurator/instances/${id}/export`, { responseType: 'blob' })
 }

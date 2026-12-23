@@ -4,6 +4,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { docApi } from '@/api'
 import { toastError } from '@/api/request'
 import PageHeader from '@/components/PageHeader.vue'
+import FolderAclDialog from './FolderAclDialog.vue'
+import RecycleBinDialog from './RecycleBinDialog.vue'
 
 /**
  * 文档目录维护（P1.5+）。
@@ -31,6 +33,8 @@ const submitting = ref(false)
 /** 根目录在树里的哨兵 id（真实 id 都是雪花数字，不会撞） */
 const ROOT = '__root__'
 
+const aclOpen = ref(false)
+const binOpen = ref(false)
 const dlg = ref(false)
 const dlgMode = ref('create') // create / rename / move
 const form = reactive({ name: '', parentId: null, targetId: null })
@@ -222,7 +226,9 @@ onMounted(load)
 
 <template>
   <div class="plm-page">
-    <PageHeader title="文件夹与归档" :subtitle="`共 ${total} 个目录，${totalDocs} 份文档已归档`" />
+    <PageHeader title="文件夹与归档" :subtitle="`共 ${total} 个目录，${totalDocs} 份文档已归档`">
+      <template #actions><el-button data-test="open-bin" @click="binOpen = true">回收站</el-button></template>
+    </PageHeader>
     <el-card shadow="never">
 
       <div class="split">
@@ -271,6 +277,7 @@ onMounted(load)
             <div class="btns">
               <el-button size="small" :disabled="isSystem" @click="openRename">改名</el-button>
               <el-button size="small" :disabled="isSystem" @click="openMove">移动</el-button>
+              <el-button size="small" data-test="open-acl" @click="aclOpen = true">权限</el-button>
               <el-button size="small" type="danger" :disabled="isSystem" @click="remove">删除</el-button>
             </div>
 
@@ -283,6 +290,9 @@ onMounted(load)
         </div>
       </div>
     </el-card>
+
+    <FolderAclDialog v-model="aclOpen" :folder="selected" />
+    <RecycleBinDialog v-model="binOpen" @restored="load" />
 
     <el-dialog v-model="dlg" :title="dlgMode === 'create' ? '新建目录' : dlgMode === 'rename' ? '目录改名' : '移动目录'" width="520">
       <el-form label-width="90px">

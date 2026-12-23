@@ -55,7 +55,7 @@ public class ReportServiceImpl implements ReportService {
     /** 期间不超过这么多天按日分桶，否则按月 */
     static final int DAY_BUCKET_MAX = 62;
 
-    static final Set<String> KINDS = Set.of("PART", "DOC", "BOM", "CHANGE");
+    static final Set<String> KINDS = Set.of("PART", "DOC", "BOM", "CHANGE", "PROJECT");
     static final Set<String> VIEWS = Set.of("CREATED", "BACKLOG", "ECO_CLOSED");
 
     private static final DateTimeFormatter D = DateTimeFormatter.ISO_LOCAL_DATE;
@@ -72,13 +72,14 @@ public class ReportServiceImpl implements ReportService {
     public ReportVO report(String kind, Query q) {
         String k = kind == null ? "" : kind.trim().toUpperCase();
         if (!KINDS.contains(k)) {
-            throw new BizException(ErrorCode.PARAM_INVALID, "未知报表：" + kind + "（可选 PART / DOC / BOM / CHANGE）");
+            throw new BizException(ErrorCode.PARAM_INVALID, "未知报表：" + kind + "（可选 PART / DOC / BOM / CHANGE / PROJECT）");
         }
         Ctx c = ctx(q);
         return switch (k) {
             case "PART" -> partReport(c);
             case "DOC" -> docReport(c);
             case "BOM" -> bomReport(c);
+            case "PROJECT" -> projectReport(c);
             default -> changeReport(c);
         };
     }
@@ -307,6 +308,94 @@ public class ReportServiceImpl implements ReportService {
         return new ReportVO("CHANGE", "变更报表", c.describe(c.view.equals("BACKLOG"))
                 + what + "；周期 = 创建到关闭的天数，只算已关闭的单；"
                 + "组织优先取归口组织，没填按发起人组织（含下级）。", cols, rows, totals, truncated);
+    }
+
+    /**
+     * One row per project that was running in the period. Progress is weighted by planned hours, the same
+     * way as on the project page; phases are left out because they only repeat their children.
+     */
+    private ReportVO projectReport(Ctx c) {
+        String sql = """
+                SELECT p.id, p.project_no, p.name, p.category, p.state_code, p.plan_start, p.plan_end, p.actual_end,
+                       u.display_name manager, o.name org,
+                       t.tasks, t.done, t.overdue, t.plan_hours, t.progress, h.hours, d.required_n, d.approved_n
+                  FROM project p
+                  LEFT JOIN sys_user u ON u.id = p.manager_id
+                  LEFT JOIN sys_org o ON o.id = u.org_id
+                  LEFT JOIN (SELECT project_id, COUNT(*) tasks, SUM(state_code = 'DONE') done,
+                                    SUM(state_code IN ('TODO', 'DOING') AND plan_end < :today) overdue,
+                                    SUM(plan_hours) plan_hours,
+                                    SUM(IF(plan_hours > 0, plan_hours, 1) * progress) / SUM(IF(plan_hours > 0, plan_hours, 1)) progress
+                               FROM project_task
+                              WHERE tenant_id = :t AND deleted_at = 0 AND task_type <> 'PHASE' AND state_code <> 'CANCELLED'
+                              GROUP BY project_id) t ON t.project_id = p.id
+                  LEFT JOIN (SELECT project_id, SUM(hours) hours FROM project_timesheet
+                              WHERE tenant_id = :t AND deleted_at = 0 AND state_code = 'APPROVED'
+                              GROUP BY project_id) h ON h.project_id = p.id
+                  LEFT JOIN (SELECT project_id, SUM(required = 1) required_n,
+                                    SUM(required = 1 AND state_code = 'APPROVED') approved_n
+                               FROM project_deliverable WHERE tenant_id = :t AND deleted_at = 0
+                              GROUP BY project_id) d ON d.project_id = p.id
+                 WHERE p.tenant_id = :t AND p.deleted_at = 0
+                   AND COALESCE(p.actual_start, p.plan_start, DATE(p.created_at)) <= :toDay
+                   AND (p.actual_end IS NULL OR p.actual_end >= :fromDay)
+                """ + (c.orgId == null ? "" : " AND u.org_id IN (:orgIds)") + " ORDER BY p.id DESC LIMIT " + (DETAIL_LIMIT + 1);
+        c.p.addValue("today", LocalDate.now()).addValue("fromDay", c.from).addValue("toDay", c.to);
+        Map<String, String> cat = dict("PROJECT_CATEGORY");
+        Map<String, String> states = Map.of("DRAFT", "草稿", "ACTIVE", "进行中", "ON_HOLD", "已暂停", "CLOSED", "已结项", "CANCELLED", "已取消");
+        List<Map<String, Object>> rows = new ArrayList<>();
+        jdbc.query(sql, c.p, rs -> {
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("id", String.valueOf(rs.getLong("id")));
+            r.put("projectNo", rs.getString("project_no"));
+            r.put("name", rs.getString("name"));
+            r.put("category", label(cat, rs.getString("category")));
+            r.put("state", label(states, rs.getString("state_code")));
+            r.put("manager", rs.getString("manager"));
+            r.put("org", rs.getString("org"));
+            r.put("planStart", rs.getString("plan_start"));
+            r.put("planEnd", rs.getString("plan_end"));
+            r.put("actualEnd", rs.getString("actual_end"));
+            r.put("progress", rs.getBigDecimal("progress") == null ? null : rs.getBigDecimal("progress").setScale(1, RoundingMode.HALF_UP));
+            r.put("tasks", rs.getInt("tasks"));
+            r.put("done", rs.getInt("done"));
+            r.put("overdue", rs.getInt("overdue"));
+            r.put("deliverables", rs.getInt("approved_n") + " / " + rs.getInt("required_n"));
+            r.put("planHours", hours(rs.getBigDecimal("plan_hours")));
+            r.put("hours", hours(rs.getBigDecimal("hours")));
+            rows.add(r);
+        });
+        boolean truncated = rows.size() > DETAIL_LIMIT;
+        if (truncated) {
+            rows.remove(rows.size() - 1);
+        }
+        Map<String, Object> totals = sumRow(rows, "projectNo", "合计 " + rows.size() + " 个", List.of("tasks", "done", "overdue"));
+        for (String k : List.of("planHours", "hours")) {
+            totals.put(k, rows.stream().map(r -> (BigDecimal) r.get(k)).reduce(BigDecimal.ZERO, BigDecimal::add));
+        }
+        List<Column> cols = List.of(
+                new Column("projectNo", "项目编号", "text"),
+                new Column("name", "名称", "text"),
+                new Column("category", "类别", "text"),
+                new Column("state", "状态", "text"),
+                new Column("manager", "项目经理", "text"),
+                new Column("org", "经理所属组织", "text"),
+                new Column("planStart", "计划开始", "date"),
+                new Column("planEnd", "计划结束", "date"),
+                new Column("actualEnd", "实际结束", "date"),
+                new Column("progress", "进度", "percent"),
+                new Column("tasks", "任务", "number"),
+                new Column("done", "已完成", "number"),
+                new Column("overdue", "逾期", "number"),
+                new Column("deliverables", "必交输出物（通过/应交）", "text"),
+                new Column("planHours", "计划工时", "number"),
+                new Column("hours", "已批工时", "number"));
+        return new ReportVO("PROJECT", "项目报表", c.describe() + "期间内进行过的项目；任务数、进度和工时是当前值，与期间无关。"
+                + "进度按计划工时加权，已取消的任务不算；工时只算审批通过的；组织按项目经理所属组织（含下级）。", cols, rows, totals, truncated);
+    }
+
+    private static BigDecimal hours(BigDecimal h) {
+        return h == null ? BigDecimal.ZERO : h.setScale(1, RoundingMode.HALF_UP);
     }
 
     // ===================================================================== 导出

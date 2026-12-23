@@ -1,5 +1,7 @@
 package com.aiplm.plm.core.service.impl;
 
+import com.aiplm.plm.common.constant.PermBits;
+import com.aiplm.plm.common.constant.UserContext;
 import com.aiplm.plm.common.exception.BizException;
 import com.aiplm.plm.common.exception.ErrorCode;
 import com.aiplm.plm.core.domain.DocIteration;
@@ -12,6 +14,8 @@ import com.aiplm.plm.core.dto.SubmitConversionCmd;
 import com.aiplm.plm.core.mapper.DocIterationMapper;
 import com.aiplm.plm.core.mapper.DocRevisionMapper;
 import com.aiplm.plm.core.mapper.SysConversionJobMapper;
+import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.core.service.ConversionService;
 import com.aiplm.plm.core.service.DocPreviewService;
 import com.aiplm.plm.core.service.DocSecurityService;
@@ -52,14 +56,18 @@ public class DocPreviewServiceImpl implements DocPreviewService {
      * 直接渲染，服务端不做任何处理 —— 这正是"轻量"的关键：不引入几何内核，
      * 也不需要为"看一眼外形"去装一个几百 MB 的转换器。
      *
-     * <p>为什么 STEP/IGES 不在这里：它们需要几何内核离散成三角面（档 2），
-     * 没有内核时提交转换会得到 UNSUPPORTED —— 那是有意保留的语义，不是缺陷。
+     * <p>STEP, IGES and BREP need a geometry kernel to become triangles. The browser loads one (OpenCascade
+     * compiled to WebAssembly) only when such a file is opened, so the server still needs no converter.
+     * Native CAD formats such as SLDPRT stay unsupported: reading them takes licensed software.
      */
     private static final Set<String> INLINE_FORMATS =
-            Set.of("pdf", "png", "jpg", "jpeg", "gif", "svg", "webp", "glb", "gltf", "obj", "stl");
+            Set.of("pdf", "png", "jpg", "jpeg", "gif", "svg", "webp", "glb", "gltf", "obj", "stl",
+                    // Read in the browser by a WebAssembly build of OpenCascade, see ModelViewer.vue
+                    "step", "stp", "iges", "igs", "brep");
 
     /** 三维格式：前端 WebGL 渲染，**预览出口不烘焙水印**（见 info 的 note 与 docs/28 §4） */
-    private static final Set<String> MODEL_FORMATS = Set.of("glb", "gltf", "obj", "stl");
+    private static final Set<String> MODEL_FORMATS = Set.of("glb", "gltf", "obj", "stl",
+            "step", "stp", "iges", "igs", "brep");
     private static final String TARGET_PDF = "PDF";
 
     private final DocRevisionMapper revisionMapper;
@@ -69,6 +77,7 @@ public class DocPreviewServiceImpl implements DocPreviewService {
     private final ConversionService conversionService;
     private final DocSecurityService securityService;
     private final WatermarkSpi watermark;
+    private final AclService aclService;
 
     /**
      * ★ 显式构造函数而不是 {@code @RequiredArgsConstructor}：
@@ -83,7 +92,8 @@ public class DocPreviewServiceImpl implements DocPreviewService {
                                  VaultFileService vaultFileService,
                                  ConversionService conversionService,
                                  DocSecurityService securityService,
-                                 @Qualifier("watermarkText") WatermarkSpi watermark) {
+                                 @Qualifier("watermarkText") WatermarkSpi watermark,
+                                 AclService aclService) {
         this.revisionMapper = revisionMapper;
         this.iterationMapper = iterationMapper;
         this.jobMapper = jobMapper;
@@ -91,10 +101,12 @@ public class DocPreviewServiceImpl implements DocPreviewService {
         this.conversionService = conversionService;
         this.securityService = securityService;
         this.watermark = watermark;
+        this.aclService = aclService;
     }
 
     @Override
     public DocPreviewVO info(Long docId) {
+        aclService.require(UserContext.get(), AclTargets.DOC, docId, PermBits.READ);
         securityService.requireReadable(docId);
         DocIteration it = requireIteration(docId);
         VaultFile file = it.getPrimaryFileId() == null ? null

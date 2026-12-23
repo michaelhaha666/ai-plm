@@ -42,6 +42,7 @@ import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.core.service.AuditService;
 import com.aiplm.plm.core.service.BomFingerprintService;
 import com.aiplm.plm.core.service.ChangeLockGuard;
+import com.aiplm.plm.core.service.DupRuleService;
 import com.aiplm.plm.core.service.IbaValueService;
 import com.aiplm.plm.core.service.MdTypeService;
 import com.aiplm.plm.core.service.NumberGeneratorService;
@@ -71,9 +72,12 @@ import static com.aiplm.plm.core.service.AuditService.kv;
 public class PartServiceImpl implements PartService {
 
     /** 原生视图。其余视图（制造/采购/服务）是 P2 的派生视图 */
+    private final DupRuleService dupRuleService;
     private static final String DEFAULT_VIEW_CODE = "DESIGN";
 
     private static final String FIRST_REVISION = "A";
+    /** How many used numbers in a row are skipped before the rule is considered unusable */
+    private static final int MAX_NUMBER_SKIPS = 5000;
 
     private static final String DEFAULT_SOURCE_TYPE = "MAKE";
 
@@ -129,9 +133,11 @@ public class PartServiceImpl implements PartService {
                            com.aiplm.plm.core.mapper.MdLifecycleTransitionMapper transitionMapper,
                            com.aiplm.plm.core.mapper.MdLifecycleStateMapper stateMapper,
                            com.aiplm.plm.core.service.BomClosureService bomClosureService,
+                           DupRuleService dupRuleService,
                            @org.springframework.context.annotation.Lazy
                            com.aiplm.plm.core.service.IntegrationService integrationService) {
         this.bomClosureService = bomClosureService;
+        this.dupRuleService = dupRuleService;
         this.transitionMapper = transitionMapper;
         this.stateMapper = stateMapper;
         this.integrationService = integrationService;
@@ -540,6 +546,23 @@ public class PartServiceImpl implements PartService {
         }
     }
 
+    /**
+     * Takes numbers until one is free. Two sequences can produce the same number: a rule that counts per
+     * class but does not contain the class code, or a number that was imported. The generator holds a row
+     * lock, so the check cannot race with another creation under the same rule.
+     */
+    private String nextFreeNumber(String ruleCode, Long classificationId, long tenantId) {
+        String scope = classificationId == null ? null : "CLS:" + classificationId;
+        for (int i = 0; i < MAX_NUMBER_SKIPS; i++) {
+            String number = numberGenerator.generate(ruleCode, scope);
+            if (partMapper.countNumberLocked(tenantId, number) == 0) {
+                return number;
+            }
+        }
+        throw BizException.of(ErrorCode.PART_NUMBER_SEGMENT_EXHAUSTED,
+                "编码规则 " + ruleCode + " 连续 " + MAX_NUMBER_SKIPS + " 个号都已被占用，请调整规则（例如加入「分类码」段或改起始值）");
+    }
+
     /** Creates a part with its first revision, first iteration and attributes in one transaction. */
     private PartDetailVO doCreate(CreatePartCmd cmd, String explicitPartNumber) {
         long tenantId = TenantContext.get();
@@ -553,6 +576,9 @@ public class PartServiceImpl implements PartService {
         }
 
         MdTypeDefinition type = requireType(cmd.typeId(), tenantId);
+        // Before a number is taken, so that a refused part does not use one up.
+        dupRuleService.enforce(new DupRuleService.Candidate(cmd.name(), type.getId(), cmd.classificationId(),
+                cmd.unit(), cmd.sourceType(), cmd.attributes()));
         MdTypePolicy policy = requirePolicy(type, tenantId);
         MdNumberRule numberRule = requireNumberRule(policy, cmd.classificationId());
         MdLifecycleTemplate template = requireTemplate(policy);
@@ -562,8 +588,7 @@ public class PartServiceImpl implements PartService {
         // 这里必须炸而不是静默复用（静默复用 = 两个 BOM 行指向同一个件但来源不同）。
         String partNumber = explicitPartNumber != null && !explicitPartNumber.isBlank()
                 ? explicitPartNumber.trim()
-                : numberGenerator.generate(numberRule.getRuleCode(),
-                        cmd.classificationId() == null ? null : "CLS:" + cmd.classificationId());
+                : nextFreeNumber(numberRule.getRuleCode(), cmd.classificationId(), tenantId);
         assertNumberNotUsed(partNumber, tenantId);
 
         Part part = new Part();

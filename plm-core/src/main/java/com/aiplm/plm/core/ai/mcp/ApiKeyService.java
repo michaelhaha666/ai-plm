@@ -9,6 +9,8 @@ import com.aiplm.plm.core.ai.tool.AiToolRegistry;
 import com.aiplm.plm.core.domain.SysApiKey;
 import com.aiplm.plm.core.domain.SysUser;
 import com.aiplm.plm.core.mapper.SysApiKeyMapper;
+import org.springframework.scheduling.annotation.Scheduled;
+import com.aiplm.plm.core.mapper.ApiKeyUsageMapper;
 import com.aiplm.plm.core.mapper.SysUserMapper;
 import com.aiplm.plm.core.security.AclTargets;
 import com.aiplm.plm.core.service.AclService;
@@ -21,6 +23,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.HashMap;
+import java.time.temporal.ChronoUnit;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -54,14 +60,16 @@ public class ApiKeyService {
     private final AclService aclService;
     private final AuditService auditService;
     private final AiToolRegistry toolRegistry;
+    private final ApiKeyUsageMapper usageMapper;
 
     public ApiKeyService(SysApiKeyMapper keyMapper, SysUserMapper userMapper, AclService aclService,
-                         AuditService auditService, AiToolRegistry toolRegistry) {
+                         AuditService auditService, AiToolRegistry toolRegistry, ApiKeyUsageMapper usageMapper) {
         this.keyMapper = keyMapper;
         this.userMapper = userMapper;
         this.aclService = aclService;
         this.auditService = auditService;
         this.toolRegistry = toolRegistry;
+        this.usageMapper = usageMapper;
     }
 
     /** 签发结果。{@code token} 是明文，只此一次 */
@@ -72,15 +80,23 @@ public class ApiKeyService {
     public record KeyView(Long id, String keyName, Long userId, String username, String tokenPrefix, String scopes,
                           String purpose, LocalDateTime expiresAt, LocalDateTime revokedAt,
                           LocalDateTime lastUsedAt, String lastUsedIp, Long callCount, LocalDateTime createdAt,
-                          boolean active) {
+                          boolean active, Integer ratePerMinute, Integer dailyQuota, long usedToday,
+                          long rejectedToday) {
     }
 
     /** 鉴权通过的主体：以 {@code userId} 的身份、在 {@code tenantId} 里运行；{@code scopes} 为空 = 不额外裁剪 */
-    public record Principal(Long keyId, Long tenantId, Long userId, Set<String> scopes) {
+    public record Principal(Long keyId, Long tenantId, Long userId, Set<String> scopes,
+                            Integer ratePerMinute, Integer dailyQuota) {
+    }
+
+    /** Result of a limit check. {@code retryAfterSeconds} is only meaningful when the call is refused. */
+    public record LimitDecision(boolean allowed, String reason, long retryAfterSeconds) {
+        static final LimitDecision OK = new LimitDecision(true, null, 0);
     }
 
     /** Issues a key for a user. The plain key is returned only here; the database keeps its hash. */
-    public IssuedKey issue(String keyName, Long userId, Integer expiresInDays, String scopes, String purpose) {
+    public IssuedKey issue(String keyName, Long userId, Integer expiresInDays, String scopes, String purpose,
+                           Integer ratePerMinute, Integer dailyQuota) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.MANAGE_PERM);
         if (!StringUtils.hasText(keyName)) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "Key 名称必填（写清用途与使用人，如「张三-只读检索」）");
@@ -95,6 +111,7 @@ public class ApiKeyService {
             throw BizException.of(ErrorCode.USER_NOT_FOUND, "用户不存在或已停用 / 锁定：" + userId);
         }
         String normalizedScopes = normalizeScopes(scopes);
+        checkLimits(ratePerMinute, dailyQuota);
         LocalDateTime expiresAt = null;
         if (expiresInDays != null) {
             if (expiresInDays < 1 || expiresInDays > MAX_EXPIRE_DAYS) {
@@ -116,6 +133,8 @@ public class ApiKeyService {
         k.setScopes(normalizedScopes);
         k.setPurpose(StringUtils.hasText(purpose) ? purpose.trim() : "MCP_AGENT");
         k.setExpiresAt(expiresAt);
+        k.setRatePerMinute(ratePerMinute);
+        k.setDailyQuota(dailyQuota);
         k.setCallCount(0L);
         k.setDeletedAt(0L);
         k.setCreatedBy(UserContext.get());
@@ -137,12 +156,20 @@ public class ApiKeyService {
                 .orderByDesc(SysApiKey::getCreatedAt));
         List<KeyView> out = new ArrayList<>(rows.size());
         LocalDateTime now = LocalDateTime.now();
+        Map<Long, long[]> today = new HashMap<>();
+        if (!rows.isEmpty()) {
+            usageMapper.ofWindow(rows.stream().map(SysApiKey::getId).toList(), "DAY", LocalDate.now().atStartOfDay())
+                    .forEach(m -> today.put(((Number) m.get("keyId")).longValue(),
+                            new long[]{((Number) m.get("calls")).longValue(), ((Number) m.get("rejected")).longValue()}));
+        }
         for (SysApiKey k : rows) {
+            long[] used = today.getOrDefault(k.getId(), new long[]{0, 0});
             SysUser u = userMapper.selectById(k.getUserId());
             boolean active = k.getRevokedAt() == null && (k.getExpiresAt() == null || k.getExpiresAt().isAfter(now));
             out.add(new KeyView(k.getId(), k.getKeyName(), k.getUserId(), u == null ? null : u.getUsername(),
                     k.getTokenPrefix(), k.getScopes(), k.getPurpose(), k.getExpiresAt(), k.getRevokedAt(),
-                    k.getLastUsedAt(), k.getLastUsedIp(), k.getCallCount(), k.getCreatedAt(), active));
+                    k.getLastUsedAt(), k.getLastUsedIp(), k.getCallCount(), k.getCreatedAt(), active,
+                    k.getRatePerMinute(), k.getDailyQuota(), used[0], used[1]));
         }
         return out;
     }
@@ -214,7 +241,65 @@ public class ApiKeyService {
             return null;
         }
         keyMapper.touch(k.getId(), ip);
-        return new Principal(k.getId(), k.getTenantId(), k.getUserId(), parseScopes(k.getScopes()));
+        return new Principal(k.getId(), k.getTenantId(), k.getUserId(), parseScopes(k.getScopes()),
+                k.getRatePerMinute(), k.getDailyQuota());
+    }
+
+    /** Changes the limits of a key; null removes a limit. Takes effect with the next call. */
+    public void updateLimits(Long id, Integer ratePerMinute, Integer dailyQuota) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.MANAGE_PERM);
+        checkLimits(ratePerMinute, dailyQuota);
+        SysApiKey k = id == null ? null : keyMapper.selectById(id);
+        if (k == null || !Objects.equals(k.getTenantId(), TenantContext.get()) || k.getRevokedAt() != null) {
+            throw BizException.of(ErrorCode.NOT_FOUND, "API Key 不存在或已吊销：" + id);
+        }
+        keyMapper.update(null, Wrappers.<SysApiKey>lambdaUpdate()
+                .set(SysApiKey::getRatePerMinute, ratePerMinute)
+                .set(SysApiKey::getDailyQuota, dailyQuota)
+                .set(SysApiKey::getUpdatedBy, UserContext.get())
+                .eq(SysApiKey::getId, id));
+        auditService.human("API_KEY_LIMITS", AclTargets.SYS, id, k.getKeyName(),
+                AuditService.kv("ratePerMinute", ratePerMinute, "dailyQuota", dailyQuota));
+    }
+
+    /**
+     * Counts one call against the limits of a key. The counters live in the database, so the limits hold
+     * across several application instances. A refused call does not use up quota.
+     */
+    public LimitDecision consume(Principal p) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime minute = now.truncatedTo(ChronoUnit.MINUTES);
+        LocalDateTime day = now.toLocalDate().atStartOfDay();
+        if (p.ratePerMinute() != null && !take(p, "MINUTE", minute, p.ratePerMinute())) {
+            usageMapper.reject(p.tenantId(), p.keyId(), "DAY", day);
+            return new LimitDecision(false, "超过每分钟 " + p.ratePerMinute() + " 次的限制",
+                    Math.max(1, ChronoUnit.SECONDS.between(now, minute.plusMinutes(1))));
+        }
+        if (!take(p, "DAY", day, p.dailyQuota() == null ? Integer.MAX_VALUE : p.dailyQuota())) {
+            usageMapper.reject(p.tenantId(), p.keyId(), "DAY", day);
+            return new LimitDecision(false, "今天的额度 " + p.dailyQuota() + " 次已用完",
+                    Math.max(1, ChronoUnit.SECONDS.between(now, day.plusDays(1))));
+        }
+        return LimitDecision.OK;
+    }
+
+    /** Conditional increment: of two concurrent calls competing for the last slot only one gets it. */
+    private boolean take(Principal p, String window, LocalDateTime start, int limit) {
+        usageMapper.ensure(p.tenantId(), p.keyId(), window, start);
+        return usageMapper.increment(p.keyId(), window, start, limit) == 1;
+    }
+
+    /** Minute counters are only needed while their minute lasts; day counters are kept for a year. */
+    @Scheduled(cron = "${plm.job.api-key-usage.cron:0 40 3 * * *}")
+    public void purgeUsage() {
+        usageMapper.purge("MINUTE", LocalDateTime.now().minusDays(1));
+        usageMapper.purge("DAY", LocalDateTime.now().minusDays(366));
+    }
+
+    private static void checkLimits(Integer ratePerMinute, Integer dailyQuota) {
+        if (ratePerMinute != null && ratePerMinute < 1 || dailyQuota != null && dailyQuota < 1) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "限流与额度必须是正整数；不限制请留空");
+        }
     }
 
     // ------------------------------------------------------------------

@@ -7,7 +7,11 @@ import com.aiplm.plm.core.security.AclTargets;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import com.aiplm.plm.core.util.OfficeText;
 import org.springframework.stereotype.Service;
+
+import javax.xml.stream.XMLStreamException;
+import java.io.IOException;
 
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
@@ -28,7 +32,8 @@ import java.util.regex.Pattern;
  * 是文字对象，这里就能读到 —— <b>不需要视觉模型、不花钱</b>。扫描件 / 照片没有文字层，这里如实返回
  * {@code hasText=false}，由调用方提示"需要图像识别（尚未启用）"，而不是假装读到了。
  *
- * <p>不支持 docx：项目只引了 poi-ooxml-lite（仅 xlsx 所需的 schema 子集），读 Word 会在运行期缺类。
+ * <p>docx / xlsx / pptx 由 {@link OfficeText} 直接读包里的 XML：项目只引了 poi-ooxml-lite（仅 xlsx 所需的
+ * schema 子集），用 POI 读 Word 会在运行期缺类。
  *
  * <p>鉴权与下载同一档：FILE 域 READ。
  */
@@ -69,6 +74,18 @@ public class FileTextService {
      */
     public Extracted extract(Long fileId) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.FILE, PermBits.READ);
+        return read(fileId, MAX_PAGES);
+    }
+
+    /**
+     * Text of the whole document, for the search index. The caller is a background job without a user,
+     * so nothing is checked here; the search applies the permissions when it shows a hit.
+     */
+    public Extracted extractAll(Long fileId) {
+        return read(fileId, Integer.MAX_VALUE);
+    }
+
+    private Extracted read(Long fileId, int maxPages) {
         VaultFile f = vaultFileService.require(fileId);
         String ext = vaultFileService.extOf(f.getFileName());
         ext = ext == null ? "" : ext.toLowerCase(Locale.ROOT);
@@ -77,30 +94,39 @@ public class FileTextService {
                     "文件超过 " + (MAX_BYTES >> 20) + "MB，不读取正文");
         }
         if ("pdf".equals(ext)) {
-            return pdf(f, ext);
+            return pdf(f, ext, maxPages);
         }
         if (TEXT_EXT.contains(ext)) {
             String t = decode(vaultFileService.read(fileId)).strip();
             return new Extracted(f.getFileName(), ext, true, !t.isEmpty(), t, 0, t.isEmpty() ? "文件为空" : "纯文本");
         }
+        if (OfficeText.SUPPORTED.contains(ext)) {
+            try {
+                String t = OfficeText.read(vaultFileService.read(fileId)).strip();
+                return new Extracted(f.getFileName(), ext, true, !t.isEmpty(), t.isEmpty() ? null : t, 0,
+                        t.isEmpty() ? "文件里没有文字" : "Office 文档正文");
+            } catch (IOException | XMLStreamException e) {
+                return new Extracted(f.getFileName(), ext, true, false, null, 0, "Office 文档无法解析：" + e.getMessage());
+            }
+        }
         return new Extracted(f.getFileName(), ext, false, false, null, 0,
-                "." + ext + " 不支持读取正文（支持 PDF 文字层与 txt / md / csv）");
+                "." + ext + " 不支持读取正文（支持 PDF 文字层、docx / xlsx / pptx 与 txt / md / csv）");
     }
 
     /**
      * Reads the text layer of the first pages. A PDF without a text layer is reported as probably
      * scanned.
      */
-    private Extracted pdf(VaultFile f, String ext) {
+    private Extracted pdf(VaultFile f, String ext, int maxPages) {
         try (PDDocument doc = Loader.loadPDF(vaultFileService.read(f.getId()))) {
             int total = doc.getNumberOfPages();
             PDFTextStripper s = new PDFTextStripper();
             s.setSortByPosition(true);
             s.setStartPage(1);
-            s.setEndPage(Math.min(total, MAX_PAGES));
+            s.setEndPage(Math.min(total, maxPages));
             String t = s.getText(doc).replace("\u0000", "").strip();
             boolean has = t.replaceAll("\\s+", "").length() >= 4;
-            String note = has ? "PDF 文字层，读了前 " + Math.min(total, MAX_PAGES) + " / " + total + " 页"
+            String note = has ? "PDF 文字层，读了前 " + Math.min(total, maxPages) + " / " + total + " 页"
                     : "PDF 没有可读文字层（多半是扫描件或图片），需要图像识别 —— 尚未启用";
             return new Extracted(f.getFileName(), ext, true, has, has ? t : null, total, note);
         } catch (Exception e) {

@@ -1,8 +1,12 @@
 package com.aiplm.plm.web.controller;
 
+import com.aiplm.plm.common.constant.PermBits;
+import com.aiplm.plm.common.constant.UserContext;
 import com.aiplm.plm.common.model.R;
 import com.aiplm.plm.core.domain.MdDict;
 import com.aiplm.plm.core.dto.DictTypeVO;
+import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.core.service.MdDictService;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -45,9 +49,11 @@ import java.util.List;
 public class MdDictAdminController {
 
     private final MdDictService dictService;
+    private final AclService aclService;
 
-    public MdDictAdminController(MdDictService dictService) {
+    public MdDictAdminController(MdDictService dictService, AclService aclService) {
         this.dictService = dictService;
+        this.aclService = aclService;
     }
 
     /** 所有字典类型的清单（配置页左边栏；类型没有登记表，是从 md_dict 上长出来的） */
@@ -59,6 +65,7 @@ public class MdDictAdminController {
     /** 某类下的全部项（含已停用的 —— 配置页要能把它启用回来） */
     @GetMapping("/types/{dictType}")
     public R<List<MdDict>> listAllByType(@PathVariable String dictType) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.MD, PermBits.READ);
         return R.ok(dictService.listAllByType(dictType));
     }
 

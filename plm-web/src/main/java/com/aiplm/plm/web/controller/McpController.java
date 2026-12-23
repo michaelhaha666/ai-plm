@@ -63,6 +63,7 @@ public class McpController {
     static final int FORBIDDEN = -32001;
     /** 实现自定义段：Key 无效 / 过期 / 被吊销。放在自定义段是因为 JSON-RPC 保留段没有"未授权" */
     static final int UNAUTHORIZED = -32002;
+    static final int RATE_LIMITED = -32003;
 
     private final ApiKeyService apiKeyService;
     private final CapabilityService capabilityService;
@@ -93,6 +94,13 @@ public class McpController {
             //   id 尽力从请求体里取：解析不出来才用 null（此时客户端本就对不上号）。
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).contentType(MediaType.APPLICATION_JSON)
                     .body(json(error(bestEffortId(body), UNAUTHORIZED, "鉴权失败：API Key 无效、已过期或已吊销")));
+        }
+        ApiKeyService.LimitDecision limit = apiKeyService.consume(p);
+        if (!limit.allowed()) {
+            log.warn("PLM-MCP 拒绝调用 keyId={}：{}", p.keyId(), limit.reason());
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).contentType(MediaType.APPLICATION_JSON)
+                    .header("Retry-After", String.valueOf(limit.retryAfterSeconds()))
+                    .body(json(error(bestEffortId(body), RATE_LIMITED, limit.reason())));
         }
         // JwtAuthFilter 对 /mcp 放行且只设了默认租户；这里按 Key 覆盖，请求结束时由过滤器的 finally 清理
         TenantContext.set(p.tenantId());

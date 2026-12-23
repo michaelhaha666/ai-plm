@@ -71,6 +71,72 @@ export const STATUS = {
     DONE: { label: '已完成', tone: 'success' },
     CANCELLED: { label: '已取消', tone: 'neutral' }
   },
+  /** Part application */
+  application: {
+    DRAFT: { label: '草稿', tone: 'neutral' },
+    SUBMITTED: { label: '待审批', tone: 'warning' },
+    APPROVED: { label: '已通过', tone: 'success' },
+    REJECTED: { label: '已驳回', tone: 'danger' },
+    CANCELLED: { label: '已取消', tone: 'neutral' }
+  },
+  /** Process card */
+  card: {
+    DRAFT: { label: '草稿', tone: 'neutral' },
+    REVIEWING: { label: '审核中', tone: 'warning' },
+    RELEASED: { label: '已发布', tone: 'success' },
+    OBSOLETE: { label: '已作废', tone: 'neutral' }
+  },
+  /** Card handed to a station */
+  cardIssue: {
+    ISSUED: { label: '待签收', tone: 'warning' },
+    ACKED: { label: '已签收', tone: 'success' },
+    RECALLED: { label: '已收回', tone: 'neutral' }
+  },
+  /** Quality issue */
+  quality: {
+    OPEN: { label: '待处理', tone: 'info' },
+    ANALYZING: { label: '分析中', tone: 'warning' },
+    ACTION: { label: '整改中', tone: 'warning' },
+    VERIFYING: { label: '待验证', tone: 'warning' },
+    CLOSED: { label: '已关闭', tone: 'success' },
+    CANCELLED: { label: '已取消', tone: 'neutral' }
+  },
+  severity: {
+    LOW: { label: '低', tone: 'neutral' },
+    MEDIUM: { label: '中', tone: 'info' },
+    HIGH: { label: '高', tone: 'warning' },
+    CRITICAL: { label: '严重', tone: 'danger' }
+  },
+  inspection: {
+    PASS: { label: '合格', tone: 'success' },
+    FAIL: { label: '不合格', tone: 'danger' },
+    CONCESSION: { label: '让步接收', tone: 'warning' }
+  },
+  project: {
+    DRAFT: { label: '草稿', tone: 'neutral' },
+    ACTIVE: { label: '进行中', tone: 'info' },
+    ON_HOLD: { label: '已暂停', tone: 'warning' },
+    CLOSED: { label: '已结项', tone: 'success' },
+    CANCELLED: { label: '已取消', tone: 'neutral' }
+  },
+  projectTask: {
+    TODO: { label: '未开始', tone: 'neutral' },
+    DOING: { label: '进行中', tone: 'info' },
+    DONE: { label: '已完成', tone: 'success' },
+    CANCELLED: { label: '已取消', tone: 'neutral' }
+  },
+  deliverable: {
+    PENDING: { label: '待提交', tone: 'neutral' },
+    SUBMITTED: { label: '待评审', tone: 'warning' },
+    APPROVED: { label: '已通过', tone: 'success' },
+    REJECTED: { label: '已退回', tone: 'danger' }
+  },
+  timesheet: {
+    DRAFT: { label: '未提交', tone: 'neutral' },
+    SUBMITTED: { label: '待审批', tone: 'warning' },
+    APPROVED: { label: '已通过', tone: 'success' },
+    REJECTED: { label: '已退回', tone: 'danger' }
+  },
   /** 外部状态是否阻断本地业务（sys_object_ext_state.is_blocking） */
   extState: {
     BLOCKING: { label: '阻断', tone: 'danger' },

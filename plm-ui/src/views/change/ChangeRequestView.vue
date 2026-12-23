@@ -8,6 +8,7 @@ import { toastError } from '@/api/request'
 import { CHANGE_ACTION, CHANGE_STATE, fmtTime } from '@/utils/labels'
 import { usePlatformData } from '@/modules/platformData'
 import AiCitedText from '@/views/ai/AiCitedText.vue'
+import ChangeBaselinePanel from './ChangeBaselinePanel.vue'
 import AiAskBox from '@/views/ai/AiAskBox.vue'
 
 /**
@@ -902,6 +903,8 @@ onMounted(() => {
           <div v-if="(impact.blockedCodes || []).length" class="bad">已拦截不在计算结果里的编码：{{ impact.blockedCodes.join('、') }}</div>
         </template>
       </div>
+
+      <ChangeBaselinePanel :change-id="String(header.id)" />
 
       <template v-if="isEco">
         <h4 class="sec">

@@ -93,7 +93,7 @@ PLM_VAULT_ROOT="$PWD/var/vault" \
 java -jar plm-web/target/ai-plm.jar --server.port=18082
 ```
 
-首次启动时 Flyway 会把 `sql/V1_68__public_baseline.sql` 执行到空库，自动建出 96 张表 ——
+首次启动时 Flyway 会按顺序执行 `sql/` 里的脚本，自动建出 121 张表 ——
 **不要手工导 SQL，也不要改 `sql/` 里的文件**（改了校验和，下次启动会直接失败）。
 
 看到 `Tomcat started on port 18082` 就成功了。验证：
@@ -201,7 +201,8 @@ plm-common/   通用模型与工具
 plm-core/     领域模型、服务、SPI、任务
 plm-web/      控制器、配置、启动入口（产物: plm-web/target/ai-plm.jar）
 plm-ui/       Vue 3 前端（路由与侧栏由 modules/registry.js 派生）
-sql/          Flyway 迁移；对外版本为单文件 V1_68 基线
+sql/          Flyway 迁移；V1_68 是基线，之后是逐版本增量
+tests/        接口测试（`tests/api_smoke.py`，只依赖 Python 标准库）
 tools/        演示数据与辅助脚本
 deploy/       容器化部署素材
 ```
@@ -211,7 +212,7 @@ deploy/       容器化部署素材
 | 文档 | 内容 |
 |---|---|
 | [docs/quickstart.md](docs/quickstart.md) | 15 分钟上手：建物料 → 发布 → 搭 BOM → 发起变更 → 建文档，附常见拦截码速查 |
-| [docs/architecture.md](docs/architecture.md) | 模块结构、认证与白名单、96 张表的分域、两层权限模型、接口分域 |
+| [docs/architecture.md](docs/architecture.md) | 模块结构、认证与白名单、121 张表的分域、两层权限模型、接口分域 |
 | [docs/deployment.md](docs/deployment.md) | 本机开发 / 单机生产 / 可选能力叠加（TLS、对象存储、监控、备份）与排障 |
 | [docs/deploy-aliyun.md](docs/deploy-aliyun.md) | 部署到阿里云挂公网 Demo：选型与内存下限、安全组、镜像加速、备案、演示态加固 |
 | [docs/development.md](docs/development.md) | 新增业务域的完整链路：迁移 → 实体 → Mapper → Service → Controller → 前端注册 → 权限 |
@@ -250,11 +251,26 @@ deploy/       容器化部署素材
 
 ## 已知限制
 
-- `sql/` 里的基线是整库快照，不是逐版本增量。要改结构请新增迁移文件，不要改已有文件。
+- `sql/` 里的 V1_68 基线是整库快照，之后的脚本是增量。要改结构请新增迁移文件，不要改已有文件。
+- 三维预览支持 STEP、IGES、BREP、glTF、OBJ、STL。SolidWorks 等厂商私有格式需要另购商业组件，请从 CAD 导出 STEP。
+- 不直接对接 MES，生产数据经 ERP 中转。
+- 全文检索读不了扫描件（没有文字层）和旧版 .doc / .xls / .ppt。
 - 数据库为 MySQL 8；未在 MariaDB 上验证。
 - 前端首次 `npm ci` 需要联网（约 89 个包）。
 
+## 测试
+
+```bash
+mvn -pl plm-core -am test                                        # 单元测试
+PLM_BASE=http://127.0.0.1:18082 python tests/api_smoke.py        # 接口测试，需要已启动的后台
+```
+
+接口测试会写入数据，不要对正式环境运行。每次推送到 main 和每个 PR 都会在全新的 MySQL 8 上自动跑一遍。
+
 ## 许可证
+
+STEP / IGES 预览使用未修改的 [occt-import-js](https://github.com/kovacsv/occt-import-js)（LGPL-2.1），
+它是浏览器按需下载的独立文件，许可证随前端一起发布在 `licenses/occt-import-js/`。
 
 Apache License 2.0，全文见 [LICENSE](LICENSE)。
 

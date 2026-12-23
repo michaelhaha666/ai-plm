@@ -33,7 +33,8 @@ const SEGMENT_TYPES = [
   { value: 'MONTH', label: '月', hint: '如 10' },
   { value: 'DAY', label: '日', hint: '如 18' },
   { value: 'SERIAL', label: '流水段', hint: '递增序号，补零宽度可配' },
-  { value: 'SEQ_OF_TYPE', label: '类型内序号', hint: '按类型分别计数' }
+  { value: 'SEQ_OF_TYPE', label: '类型内序号', hint: '每个分类各自计数；请同时加一个「分类码」段，否则不同分类会轮流用掉同一批号' },
+  { value: 'CLASS_CODE', label: '分类码', hint: '物料所属分类的编码；固定值用于没有分类的物料' }
 ]
 const segLabel = (t) => SEGMENT_TYPES.find((x) => x.value === t)?.label || t
 
@@ -351,10 +352,10 @@ onMounted(loadRules)
         <el-form-item v-if="['YEAR', 'MONTH', 'DAY'].includes(segForm.segmentType)" label="日期格式">
           <el-input v-model="segForm.dateFormat" placeholder="如 yyyy / MM / dd" maxlength="20" />
         </el-form-item>
-        <el-form-item v-if="segForm.segmentType === 'SERIAL'" label="补零宽度">
+        <el-form-item v-if="['SERIAL', 'SEQ_OF_TYPE'].includes(segForm.segmentType)" label="补零宽度">
           <el-input-number v-model="segForm.serialLength" :min="1" :max="12" controls-position="right" style="width: 160px" />
         </el-form-item>
-        <el-form-item v-if="segForm.segmentType === 'SERIAL'" label="起始值">
+        <el-form-item v-if="['SERIAL', 'SEQ_OF_TYPE'].includes(segForm.segmentType)" label="起始值">
           <el-input-number v-model="segForm.serialStart" :min="0" controls-position="right" style="width: 160px" />
         </el-form-item>
         <el-form-item label="排序">

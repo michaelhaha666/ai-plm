@@ -28,6 +28,9 @@ public final class SegmentType {
     /** 按类型分别计数的流水号（同一规则下不同 type 各自独立序列） */
     public static final String SEQ_OF_TYPE = "SEQ_OF_TYPE";
 
+    /** Code of the class the object belongs to; keeps the numbers of per-class sequences apart */
+    public static final String CLASS_CODE = "CLASS_CODE";
+
     private SegmentType() {
     }
 }

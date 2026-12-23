@@ -2,7 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import DynamicField from '@/components/DynamicField.vue'
-import { partApi, metaApi } from '@/api'
+import { dupRuleApi, partApi, metaApi } from '@/api'
 import { toastError } from '@/api/request'
 
 /**
@@ -39,6 +39,8 @@ const sourceTypes = ref([])
 
 const form = ref(emptyForm())
 const attributes = ref({})
+/** Types a part can have: not those of documents and changes, and not the root type, which is only a category */
+const usableTypes = computed(() => props.types.filter((t) => t.enabled !== false && t.rootTypeCode === 'PART' && t.typeCode !== 'PART'))
 
 function emptyForm() {
   return {
@@ -136,6 +138,27 @@ watch(
     }, 400)
   }
 )
+// Result of the duplicate rule of this kind of part. The server applies the same rule when the part is created
+const ruleHit = ref(null)
+let ruleTimer = null
+let ruleSeq = 0
+watch(
+  () => [form.value.name, form.value.typeId, form.value.unit, form.value.sourceType, JSON.stringify(attributes.value)],
+  () => {
+    clearTimeout(ruleTimer)
+    const seq = ++ruleSeq
+    ruleHit.value = null
+    if (!visible.value || !form.value.name?.trim() || !form.value.typeId) return
+    ruleTimer = setTimeout(async () => {
+      try {
+        const r = await dupRuleApi.check({ name: form.value.name, typeId: form.value.typeId, unit: form.value.unit, sourceType: form.value.sourceType, attributes: stripEmpty(attributes.value) })
+        if (seq === ruleSeq && r?.matches?.length) ruleHit.value = r
+      } catch {
+        // Only a hint: the server checks again on saving
+      }
+    }, 500)
+  }
+)
 const hasDuplicate = computed(() => similar.value.some((s) => s.level === 'DUPLICATE'))
 function openSimilar(s) {
   // 新窗口打开：不打断正在填的表单
@@ -157,7 +180,7 @@ watch(visible, async (v) => {
       //   （留空 catch 不写这段注释 = 下一个维护者无法区分"忘了处理"和"有意降级"。）
     })
     // 只停用一个类型时就默认选它，省一次点击
-    const enabled = props.types.filter((t) => t.enabled !== false)
+    const enabled = usableTypes.value
     if (enabled.length === 1) {
       form.value.typeId = enabled[0].id
     }
@@ -251,10 +274,13 @@ async function submit() {
           </div>
         </el-form-item>
 
+        <el-alert v-if="ruleHit" :type="ruleHit.action === 'BLOCK' ? 'error' : 'warning'" :closable="false" style="grid-column: 1 / -1; margin-bottom: 12px" data-test="dup-rule-hit"
+          :title="`按查重规则「${ruleHit.ruleName}」，已有相同物料：${ruleHit.matches.map((m) => m.partNumber + ' ' + m.name).join('、')}${ruleHit.action === 'BLOCK' ? '。规则不允许重复新建' : ''}`" />
+
         <el-form-item label="物料类型" prop="typeId">
           <el-select v-model="form.typeId" placeholder="请选择" style="width: 100%">
             <el-option
-              v-for="t in types.filter((x) => x.enabled !== false)"
+              v-for="t in usableTypes"
               :key="t.id"
               :label="t.name"
               :value="t.id"

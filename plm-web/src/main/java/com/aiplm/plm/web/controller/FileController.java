@@ -94,7 +94,7 @@ public class FileController {
      * plus the classification of each document that owns the file.
      */
     private void requireFileReadable(Long fileId) {
-        aclService.requireDomainPerm(UserContext.get(), AclTargets.FILE, PermBits.READ);
+        docSecurityService.requireFilePermission(fileId);
         docSecurityService.requireReadableByFile(fileId);
     }
 
@@ -175,7 +175,7 @@ public class FileController {
             @PathVariable Long fileId,
             @RequestParam(defaultValue = "false") boolean inline) {
 
-        aclService.requireDomainPerm(UserContext.get(), AclTargets.FILE, PermBits.READ);
+        docSecurityService.requireFilePermission(fileId);
         VaultFile meta = vaultFileService.require(fileId);
         // ★ 下载是所有读出口里最大的一个，之前却是唯一没做密级校验的：
         //   预览、打印、发放都调了 requireReadable，唯独下载只查 FILE/READ。

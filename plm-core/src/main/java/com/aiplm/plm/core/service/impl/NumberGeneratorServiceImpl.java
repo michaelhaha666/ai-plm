@@ -4,11 +4,14 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.aiplm.plm.common.constant.TenantContext;
 import com.aiplm.plm.common.exception.BizException;
 import com.aiplm.plm.common.exception.ErrorCode;
+import com.aiplm.plm.core.domain.MdClassification;
 import com.aiplm.plm.core.domain.MdNumberRule;
 import com.aiplm.plm.core.domain.MdNumberSegment;
 import com.aiplm.plm.core.enums.SegmentType;
+import com.aiplm.plm.core.mapper.MdClassificationMapper;
 import com.aiplm.plm.core.mapper.MdNumberRuleMapper;
 import com.aiplm.plm.core.mapper.MdNumberSegmentMapper;
+import com.aiplm.plm.core.mapper.NumberCounterMapper;
 import com.aiplm.plm.core.service.NumberGeneratorService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,14 +40,22 @@ public class NumberGeneratorServiceImpl implements NumberGeneratorService {
      */
     private static final int MAX_RESET_KEY_LEN = 128;
 
+    /** Prefix of a scope that names a class: {@code CLS:<md_classification.id>} */
+    private static final String CLASS_SCOPE = "CLS:";
 
     private final MdNumberRuleMapper ruleMapper;
     private final MdNumberSegmentMapper segmentMapper;
+    private final NumberCounterMapper counterMapper;
+    private final MdClassificationMapper classificationMapper;
 
     public NumberGeneratorServiceImpl(MdNumberRuleMapper ruleMapper,
-                                      MdNumberSegmentMapper segmentMapper) {
+                                      MdNumberSegmentMapper segmentMapper,
+                                      NumberCounterMapper counterMapper,
+                                      MdClassificationMapper classificationMapper) {
         this.ruleMapper = ruleMapper;
         this.segmentMapper = segmentMapper;
+        this.counterMapper = counterMapper;
+        this.classificationMapper = classificationMapper;
     }
 
     @Override
@@ -101,8 +112,9 @@ public class NumberGeneratorServiceImpl implements NumberGeneratorService {
             case SegmentType.DAY -> formatDate(segment, "yyyyMMdd");
             // A plain serial is shared by all classes. Passing the scope here would restart it at 1 for
             // every classified part and collide with numbers already in use.
-            case SegmentType.SERIAL -> nextSerial(segment, null);
-            case SegmentType.SEQ_OF_TYPE -> nextSerial(segment, scope);
+            case SegmentType.SERIAL -> nextSerial(segment);
+            case SegmentType.SEQ_OF_TYPE -> nextScopedSerial(segment, scope);
+            case SegmentType.CLASS_CODE -> classCode(segment, scope);
             default -> throw unsupported(segment);
         };
     }
@@ -119,14 +131,8 @@ public class NumberGeneratorServiceImpl implements NumberGeneratorService {
      * 取下一个流水号。必须在事务内调用。
      *
      * <p>顺序是"先锁 → 读 → 判断是否跨周期 → 写"，任何一步颠倒都会重号或跳号。
-     *
-     * @param scope 序列隔离键（{@code SegmentType.SEQ_OF_TYPE} 用）。
-     *              它和周期键一起拼进 {@code reset_key}：
-     *              「2026|CLS:12」与「2026|CLS:13」是两个互不干扰的序列，
-     *              而跨月时 {resetKey} 前缀变了，两个序列同时归零 ——
-     *              这正是"每月各自从 1 开始"与"每类各自从 1 开始"叠在一起时该有的样子。
      */
-    private String nextSerial(MdNumberSegment segment, String scope) {
+    private String nextSerial(MdNumberSegment segment) {
         Long locked = segmentMapper.lockCurrentValue(segment.getId());
         if (locked == null) {
             throw BizException.of(ErrorCode.PART_NUMBER_SEGMENT_EXHAUSTED,
@@ -135,34 +141,65 @@ public class NumberGeneratorServiceImpl implements NumberGeneratorService {
 
         long start = segment.getSerialStart() == null ? 1L : segment.getSerialStart();
         String periodKey = currentPeriodKey(segment.getResetPolicy());
-        String domainKey = StringUtils.hasText(scope) ? periodKey + "|" + scope : periodKey;
-        // ★ 超长要在这里炸，不能留给 MySQL 抛 "Data too long for column 'reset_key'"。
-        //   后者是 DataIntegrityViolationException，落到页面上是"系统内部错误 10004"，
-        //   而真实原因只是"序列隔离键拼长了"—— 排查方向会整个跑偏。
-        //   128 = 迁移 V1_53 后的列宽；分类 id 是 19 位雪花号，正常拼出来 30 字符以内。
-        if (domainKey != null && domainKey.length() > MAX_RESET_KEY_LEN) {
-            throw BizException.of(ErrorCode.PART_NUMBER_SEGMENT_EXHAUSTED,
-                    "编码段的周期键过长（" + domainKey.length() + " > " + MAX_RESET_KEY_LEN
-                            + "）：scope=" + scope + "。" + "请缩短分类标识或调整 reset 策略");
-        }
         long next;
 
         // Read the key under the lock: the segment was loaded before it, so two requests arriving at the
         // start of a period would both see the old key, both reset, and both return the first number.
-        if (domainKey != null && !domainKey.equals(segmentMapper.lockResetKey(segment.getId()))) {
+        if (periodKey != null && !periodKey.equals(segmentMapper.lockResetKey(segment.getId()))) {
             // 跨周期（跨年/跨月/跨日）重置回起点
             next = start;
-            segmentMapper.resetCurrentValue(segment.getId(), next, domainKey);
+            segmentMapper.resetCurrentValue(segment.getId(), next, periodKey);
         } else {
             // 老数据 current_value 可能小于起点（规则改过），这里兜底到起点而不是回退
             next = Math.max(locked, start - 1L) + 1L;
             segmentMapper.updateCurrentValue(segment.getId(), next);
         }
 
+        return pad(segment, next);
+    }
+
+    /**
+     * Next number of a sequence that is counted per scope, for example per class. Each period and scope
+     * has its own row in {@code md_number_counter}. A single position on the segment is not enough: it was
+     * reset whenever parts of two classes were created in turn, and the same numbers came out again.
+     *
+     * @param scope what the sequence is counted for, such as {@code CLS:12}; null for objects without one
+     */
+    private String nextScopedSerial(MdNumberSegment segment, String scope) {
+        // Holding the segment row serialises all scopes of the rule, so that a caller that skips numbers
+        // already in use cannot be overtaken by another class.
+        if (segmentMapper.lockCurrentValue(segment.getId()) == null) {
+            throw BizException.of(ErrorCode.PART_NUMBER_SEGMENT_EXHAUSTED, "编码段不存在：id=" + segment.getId());
+        }
+        String period = currentPeriodKey(segment.getResetPolicy());
+        String key = (period == null ? "" : period) + (StringUtils.hasText(scope) ? "|" + scope : "");
+        // ★ 超长要在这里炸，不能留给 MySQL 抛 "Data too long"：后者在页面上只是"系统内部错误"
+        if (key.length() > MAX_RESET_KEY_LEN) {
+            throw BizException.of(ErrorCode.PART_NUMBER_SEGMENT_EXHAUSTED,
+                    "编码段的周期键过长（" + key.length() + " > " + MAX_RESET_KEY_LEN + "）：scope=" + scope);
+        }
+        counterMapper.advance(segment.getId(), key, segment.getSerialStart() == null ? 1L : segment.getSerialStart());
+        return pad(segment, counterMapper.current(segment.getId(), key));
+    }
+
+    private static String pad(MdNumberSegment segment, long value) {
         Integer width = segment.getSerialLength();
-        return (width == null || width <= 0)
-                ? String.valueOf(next)
-                : String.format("%0" + width + "d", next);
+        return width == null || width <= 0 ? String.valueOf(value) : String.format("%0" + width + "d", value);
+    }
+
+    /** Code of the class in the scope. Objects without a class use the fixed value of the segment. */
+    private String classCode(MdNumberSegment segment, String scope) {
+        if (scope != null && scope.startsWith(CLASS_SCOPE)) {
+            MdClassification c = classificationMapper.selectById(Long.valueOf(scope.substring(CLASS_SCOPE.length())));
+            if (c != null) {
+                return c.getClsCode();
+            }
+        }
+        if (StringUtils.hasText(segment.getFixedValue())) {
+            return segment.getFixedValue();
+        }
+        throw BizException.of(ErrorCode.PARAM_INVALID,
+                "编码规则含「分类码」段，新建时必须选择分类（或给该段配置无分类时使用的固定值）");
     }
 
     /** 返回当前周期标识；NEVER 策略返回 null 表示永不重置 */

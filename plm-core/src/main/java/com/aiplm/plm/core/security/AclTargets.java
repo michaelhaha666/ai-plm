@@ -75,6 +75,12 @@ public final class AclTargets {
     /** 文件仓库（附件本体）。与 DOC 分开：文件可能不属于任何文档（临时上传、导入源） */
     public static final String FILE = "FILE";
 
+    /** Projects, their tasks and time sheets. Members and the manager see their projects without it. */
+    public static final String PROJECT = "PROJECT";
+
+    /** Quality issues and inspection results */
+    public static final String QUALITY = "QUALITY";
+
     /** 主数据（类型定义、IBA 定义、字典、单位、分类） */
     public static final String MD = "MD";
 

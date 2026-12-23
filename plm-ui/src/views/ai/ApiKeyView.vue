@@ -22,6 +22,8 @@ const users = ref([])
 const issueVisible = ref(false)
 const form = ref({ keyName: '', userId: '', expiresInDays: 90, scopes: '' })
 const issuing = ref(false)
+/** Limits being edited; an empty value means no limit. */
+const limits = ref(null)
 /** 刚签发出来的明文，只在这个弹窗里显示一次 */
 const issued = ref(null)
 
@@ -61,9 +63,25 @@ async function submitIssue() {
       userId: form.value.userId, // 字符串原样传，不 Number()（docs/20 坑 11）
       expiresInDays: form.value.expiresInDays || null,
       scopes: form.value.scopes.trim() || null,
+      ratePerMinute: form.value.ratePerMinute || null,
+      dailyQuota: form.value.dailyQuota || null,
       purpose: 'MCP_AGENT'
     })
     issueVisible.value = false
+    await load()
+  } catch (e) {
+    toastError(e)
+  } finally {
+    issuing.value = false
+  }
+}
+
+async function saveLimits() {
+  issuing.value = true
+  try {
+    await aiApi.keyLimits(limits.value.id, { ratePerMinute: limits.value.ratePerMinute || null, dailyQuota: limits.value.dailyQuota || null })
+    limits.value = null
+    ElMessage.success('已保存，立即生效')
     await load()
   } catch (e) {
     toastError(e)
@@ -136,14 +154,21 @@ onMounted(load)
         </template>
       </el-table-column>
       <el-table-column label="调用次数" width="90" prop="callCount" />
+      <el-table-column label="今日用量 / 每日额度" width="150">
+        <template #default="{ row }">{{ row.usedToday }} / {{ row.dailyQuota || '不限' }}<div v-if="Number(row.rejectedToday)" class="plm-danger-text">超限被拒 {{ row.rejectedToday }}</div></template>
+      </el-table-column>
+      <el-table-column label="每分钟上限" width="100">
+        <template #default="{ row }">{{ row.ratePerMinute || '不限' }}</template>
+      </el-table-column>
       <el-table-column label="最近使用" width="170">
         <template #default="{ row }">{{ row.lastUsedAt ? fmtTime(row.lastUsedAt) : '—' }}</template>
       </el-table-column>
       <el-table-column label="过期" width="170">
         <template #default="{ row }">{{ row.expiresAt ? fmtTime(row.expiresAt) : '长期' }}</template>
       </el-table-column>
-      <el-table-column label="" width="80">
+      <el-table-column label="" width="110">
         <template #default="{ row }">
+          <el-button v-if="row.active" link size="small" data-test="key-limits" @click="limits = { id: row.id, keyName: row.keyName, ratePerMinute: row.ratePerMinute, dailyQuota: row.dailyQuota }">限额</el-button>
           <el-button v-if="!row.revokedAt" link type="danger" size="small" @click="revoke(row)">吊销</el-button>
         </template>
       </el-table-column>
@@ -162,6 +187,8 @@ onMounted(load)
         <el-form-item label="有效期（天）">
           <el-input-number v-model="form.expiresInDays" :min="1" :max="366" />
         </el-form-item>
+        <el-form-item label="每分钟上限"><el-input-number v-model="form.ratePerMinute" :min="1" :precision="0" placeholder="不限" /></el-form-item>
+        <el-form-item label="每日额度"><el-input-number v-model="form.dailyQuota" :min="1" :precision="0" placeholder="不限" /></el-form-item>
         <el-form-item label="工具白名单">
           <el-input v-model="form.scopes" placeholder="可选，逗号分隔，如 search_parts,get_part；留空 = 按用户权限" />
         </el-form-item>
@@ -170,6 +197,15 @@ onMounted(load)
         <el-button @click="issueVisible = false">取消</el-button>
         <el-button type="primary" :loading="issuing" @click="submitIssue">签发</el-button>
       </template>
+    </el-dialog>
+
+    <el-dialog :model-value="!!limits" :title="`调用限额：${limits?.keyName}`" width="440px" @close="limits = null">
+      <el-form v-if="limits" label-width="110px">
+        <el-form-item label="每分钟上限"><el-input-number v-model="limits.ratePerMinute" :min="1" :precision="0" placeholder="不限" /></el-form-item>
+        <el-form-item label="每日额度"><el-input-number v-model="limits.dailyQuota" :min="1" :precision="0" placeholder="不限" /></el-form-item>
+        <p class="plm-dim">留空表示不限。超过后调用会被拒绝，并告诉对方多久后再试。</p>
+      </el-form>
+      <template #footer><el-button @click="limits = null">取消</el-button><el-button type="primary" :loading="issuing" @click="saveLimits">保存</el-button></template>
     </el-dialog>
 
     <el-dialog :model-value="!!issued" title="Key 已签发" width="560px" :close-on-click-modal="false"

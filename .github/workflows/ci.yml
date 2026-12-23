@@ -20,13 +20,67 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: 编译打包（跳过测试）
-        run: mvn -B -q -pl plm-web -am package -DskipTests
+      - name: 单元测试并打包
+        run: mvn -B -q -pl plm-web -am package
 
       - name: 检查产物
         run: |
           ls -lh plm-web/target/ai-plm.jar
           test -s plm-web/target/ai-plm.jar
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ai-plm-jar
+          path: plm-web/target/ai-plm.jar
+          retention-days: 1
+
+  api-test:
+    name: 接口测试（全新 MySQL 8）
+    needs: backend
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only
+          MYSQL_DATABASE: ai_plm
+        ports: [ '3306:3306' ]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-only" --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      PLM_DB_PORT: '3306'
+      PLM_DB_NAME: ai_plm
+      PLM_DB_PASSWORD: ci-only
+      PLM_BASE: http://127.0.0.1:18082
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ai-plm-jar
+
+      # A new database also proves that all migrations install from scratch
+      - name: 启动后台
+        run: |
+          export PLM_SQL_DIR="$PWD/sql" PLM_VAULT_ROOT="$RUNNER_TEMP/vault" PLM_EXCHANGE_ROOT="$RUNNER_TEMP/exchange"
+          nohup java -jar ai-plm.jar --server.port=18082 --plm.job.doc-text.initial-delay-ms=1000 --plm.job.doc-text.interval-ms=2000 > backend.log 2>&1 &
+          for i in $(seq 1 90); do
+            curl -s -o /dev/null "$PLM_BASE/api/auth/me" && exit 0
+            sleep 2
+          done
+          echo "::error::后台没有在 3 分钟内启动"; tail -100 backend.log; exit 1
+
+      - name: 接口测试
+        run: python3 tests/api_smoke.py
+
+      - name: 失败时输出后台日志
+        if: failure()
+        run: tail -200 backend.log
 
   frontend:
     name: 前端构建（Node 20）

@@ -13,12 +13,13 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { changeApi, partApi } from '@/api'
+import { changeApi, changeExtraApi, partApi } from '@/api'
 import { toastError } from '@/api/request'
 import { CHANGE_STATE } from '@/utils/labels'
 import PageHeader from '@/components/PageHeader.vue'
 import SectionCard from '@/components/SectionCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import ImpactGraph from './ImpactGraph.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -33,6 +34,7 @@ const seedLoading = ref(false)
 const data = ref(null)
 const loading = ref(false)
 const exporting = ref(false)
+const graph = ref(null)
 const riskFilter = ref('')
 const selected = ref([])
 const applying = ref(false)
@@ -91,7 +93,10 @@ async function load() {
   loading.value = true
   selected.value = []
   try {
+    graph.value = null
     data.value = await changeApi.impact(changeId.value, seedIds.value)
+    // Only a drawing of the same result, so the page also works without it
+    changeExtraApi.graph(changeId.value, seedIds.value).then((g) => (graph.value = g)).catch(toastError)
     if (!changeOptions.value.some((o) => o.id === changeId.value)) {
       changeOptions.value = [{ id: changeId.value, label: `${data.value.changeNo} ${data.value.changeName || ''}` }, ...changeOptions.value]
     }
@@ -101,6 +106,9 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+function openNode(n) {
+  router.push(n.type === 'PART' ? `/parts/${n.targetId}` : `/doc/${n.targetId}`)
 }
 function pickChange(id) {
   seedIds.value = []
@@ -234,6 +242,10 @@ onMounted(() => {
           </div>
         </div>
       </div>
+
+      <SectionCard v-if="graph?.nodes.length" title="影响路径图" :tag="graph.nodes.length" flush>
+        <ImpactGraph :graph="graph" :highlight="riskFilter" @open="openNode" />
+      </SectionCard>
 
       <SectionCard title="未评估候选" :tag="candidates.length" flush>
         <template #extra>

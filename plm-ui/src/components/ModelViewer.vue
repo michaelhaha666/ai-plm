@@ -1,8 +1,11 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { KERNEL_FORMATS } from '@/utils/modelFormats'
 
 /**
- * 三维轻量预览（E27 档 1：glTF / GLB / OBJ / STL，纯前端 WebGL）。
+ * 三维轻量预览（glTF / GLB / OBJ / STL，纯前端 WebGL）。
+ *
+ * STEP, IGES and BREP are turned into triangles in the browser by occt.worker.js.
  *
  * ★ 为什么用 blob URL 而不是让 loader 直接请求接口地址：
  *   预览接口要带 Authorization 头，而 three 的 loader 走的是浏览器原生 fetch，
@@ -20,7 +23,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
  */
 const props = defineProps({
   url: { type: String, required: true },
-  format: { type: String, default: '' },   // GLB / GLTF / OBJ / STL
+  format: { type: String, default: '' },   // one of MODEL_FORMATS
   watermark: { type: String, default: '' }
 })
 
@@ -33,6 +36,9 @@ let renderer = null
 let controls = null
 let frameId = 0
 let observer = null
+let worker = null
+/** Counts builds: a slow one must not draw into the canvas of the one that replaced it. */
+let run = 0
 
 function disposeAll(THREE, scene) {
   scene?.traverse((o) => {
@@ -48,9 +54,26 @@ function disposeAll(THREE, scene) {
   controls = null
 }
 
+/** Triangles of a STEP, IGES or BREP file. */
+async function readWithKernel(url, format) {
+  const bytes = await (await fetch(url)).arrayBuffer()
+  worker = new Worker(new URL('./occt.worker.js', import.meta.url), { type: 'module' })
+  try {
+    return await new Promise((resolve, reject) => {
+      worker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data.meshes))
+      worker.onerror = (e) => reject(new Error(e.message || '几何内核没有加载成功'))
+      worker.postMessage({ bytes, format }, [bytes])
+    })
+  } finally {
+    worker?.terminate()
+    worker = null
+  }
+}
+
 async function build() {
   const el = host.value
   if (!el || !props.url) return
+  const mine = ++run
   loading.value = true
   err.value = ''
   try {
@@ -98,10 +121,25 @@ async function build() {
       object = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
         color: 0x9aa7b4, metalness: 0.1, roughness: 0.75, flatShading: false
       }))
+    } else if (KERNEL_FORMATS[fmt]) {
+      const meshes = await readWithKernel(props.url, KERNEL_FORMATS[fmt])
+      object = new THREE.Group()
+      for (const m of meshes) {
+        const geo = new THREE.BufferGeometry()
+        geo.setAttribute('position', new THREE.BufferAttribute(m.position, 3))
+        if (m.normal) geo.setAttribute('normal', new THREE.BufferAttribute(m.normal, 3))
+        geo.setIndex(new THREE.BufferAttribute(m.index, 1))
+        if (!m.normal) geo.computeVertexNormals()
+        const color = m.color ? new THREE.Color().setRGB(...m.color, THREE.SRGBColorSpace) : new THREE.Color(0x9aa7b4)
+        object.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, metalness: 0.1, roughness: 0.75, side: THREE.DoubleSide })))
+      }
+      // CAD has Z up, the scene has Y up
+      object.rotation.x = -Math.PI / 2
     } else {
       throw new Error('这个格式不支持三维预览：' + (fmt || '（未知）'))
     }
 
+    if (mine !== run) return
     scene.add(object)
 
     // 自动取景：模型单位从毫米到米都有，写死相机距离的结果是"要么一个小点、要么在模型内部"
@@ -145,9 +183,9 @@ async function build() {
 
     el.__scene = scene
   } catch (e) {
-    err.value = e?.message || String(e)
+    if (mine === run) err.value = e?.message || String(e)
   } finally {
-    loading.value = false
+    if (mine === run) loading.value = false
   }
 }
 
@@ -167,6 +205,9 @@ function fmtNum(v) {
 }
 
 function teardown() {
+  run++
+  worker?.terminate()
+  worker = null
   cancelAnimationFrame(frameId)
   observer?.disconnect()
   observer = null
@@ -186,12 +227,12 @@ onBeforeUnmount(teardown)
 
 <template>
   <div class="mv">
-    <div ref="host" class="mv__canvas">
-      <div v-if="loading" class="mv__hint">正在加载模型…</div>
-      <div v-else-if="err" class="mv__err">
-        <div class="mv__err-title">三维预览没打开</div>
-        <div class="mv__err-body">{{ err }}</div>
-      </div>
+    <!-- The script empties this element, so Vue must not keep anything of its own in it -->
+    <div ref="host" class="mv__canvas" />
+    <div v-if="loading" class="mv__hint">正在加载模型…</div>
+    <div v-else-if="err" class="mv__err">
+      <div class="mv__err-title">三维预览没打开</div>
+      <div class="mv__err-body">{{ err }}</div>
     </div>
     <!-- 画布水印：只是提示，不是受控手段（见脚本顶部说明） -->
     <div v-if="watermark" class="mv__wm" aria-hidden="true">

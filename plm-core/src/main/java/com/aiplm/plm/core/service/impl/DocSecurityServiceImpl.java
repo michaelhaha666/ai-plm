@@ -1,5 +1,6 @@
 package com.aiplm.plm.core.service.impl;
 
+import com.aiplm.plm.common.constant.PermBits;
 import com.aiplm.plm.common.constant.TenantContext;
 import com.aiplm.plm.common.constant.UserContext;
 import com.aiplm.plm.common.exception.BizException;
@@ -23,6 +24,7 @@ import com.aiplm.plm.core.mapper.DocRevisionMapper;
 import com.aiplm.plm.core.mapper.SysUserMapper;
 import com.aiplm.plm.core.security.AclTargets;
 import com.aiplm.plm.core.service.AccessPolicyService;
+import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.core.service.AuditService;
 import com.aiplm.plm.core.service.CapabilityService;
 import com.aiplm.plm.core.service.DocSecurityService;
@@ -89,6 +91,7 @@ public class DocSecurityServiceImpl implements DocSecurityService {
     private final ChangeItemMapper changeItemMapper;
     private final ChangeAffectedItemMapper affectedItemMapper;
     private final AuditService auditService;
+    private final AclService aclService;
 
     @Override
     public List<SecurityLevelVO> levels() {
@@ -346,6 +349,20 @@ public class DocSecurityServiceImpl implements DocSecurityService {
         // 取"全部都要通过"而不是"通过任意一个即可"，因为放行一次就等于放行了内容。
         for (Long docId : docIdsOwningFile(fileId)) {
             requireReadable(docId);
+        }
+    }
+
+    @Override
+    public void requireFilePermission(Long fileId) {
+        long userId = UserContext.get();
+        if (aclService.can(userId, AclTargets.FILE, 0L, PermBits.READ)) {
+            return;
+        }
+        List<Long> docIds = docIdsOwningFile(fileId);
+        boolean readable = !docIds.isEmpty() && aclService.resolvePermBitsBatch(userId, AclTargets.DOC, docIds)
+                .values().stream().allMatch(bits -> PermBits.has(bits, PermBits.READ));
+        if (!readable) {
+            aclService.requireDomainPerm(userId, AclTargets.FILE, PermBits.READ);
         }
     }
 

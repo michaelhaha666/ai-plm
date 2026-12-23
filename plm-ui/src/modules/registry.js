@@ -290,13 +290,14 @@ export const MODULE_GROUPS = [
         path: 'product/application',
         title: '物料申请单',
         icon: 'DocumentAdd',
-        status: 'RESERVED',
-        phase: '待确认',
+        status: 'READY',
+        phase: 'P4',
+        component: () => import('@/views/part/PartApplicationView.vue'),
         capCode: 'MD_PART_APPLICATION',
         summary:
-          '基础物料申请 / 提前物料申请。**预留**：待客户确认是否真有独立的物料申请审批流，当前物料由设计直接创建。',
-        tables: [],
-        features: ['基础物料申请', '提前物料申请', '申请审批流', '通过后自动建物料'],
+          '没有建物料权限的人在这里申请新物料；有权限的人审批，通过后在同一事务里自动建好物料。申请人不能批自己的单。**提前申请**必须写需要日期。逐行显示查重结果。',
+        tables: ['part_application', 'part_application_item'],
+        features: ['基础物料申请', '提前物料申请', '审批与退回修改', '通过后自动建物料'],
         depends: ['工作流引擎']
       },
       {
@@ -304,13 +305,14 @@ export const MODULE_GROUPS = [
         path: 'product/dup-check',
         title: '物料查重规则',
         icon: 'Aim',
-        status: 'RESERVED',
-        phase: '待确认',
+        status: 'READY',
+        phase: 'P4',
+        component: () => import('@/views/part/DupCheckView.vue'),
         capCode: 'MD_DUP_CHECK',
         summary:
-          '按分类定义不同的查重口径（有的看编码、有的看名称+规格、有的看图号）。**预留**：需客户给出按分类的查重口径才谈得上实现。\n\n**已先行交付（不拦截、只提示）**：新建物料时边输边查相似件 / 疑似一物多码 —— 全半角、大小写、空格、乘号写法归一后完全相同判「疑似重复」，否则按名称二元组 + 规格词打分；候选由物料名称 ngram 全文索引召回（V1_36，8 万条库上中位数约 120ms）。',
-        tables: [],
-        features: ['按分类配置查重键', '新建时实时提示相似件', '导入批量查重', '合并候选建议'],
+          '按分类配置用哪些字段判断重复（名称、规格属性、单位等），比对时忽略大小写、空格和全半角。命中后可以只提醒，也可以拦截；新建、申请和 BOM 导入都按它检查。全库扫描给出重复组和建议保留的物料，但**不会自动合并**。',
+        tables: ['md_dup_rule'],
+        features: ['按分类配置查重键', '新建时提醒或拦截', '导入查重', '全库扫描与合并建议'],
         depends: ['产品与物料分类']
       }
     ]
@@ -456,9 +458,9 @@ export const MODULE_GROUPS = [
         capCode: 'BOM_BASELINE',
         component: () => import('@/views/bom/BaselineView.vue'),
         summary:
-          '把某时点的正式配置固化成基线，供变更与追溯引用。\n\n**已交付**：草稿必须锁**顶层物料的具体版本**；冻结要求结构已发布，并把快照的 id、内容指纹、节点数与整棵树**抄进基线自己**（V1_29）—— 快照会被重发布覆盖、被撤销删除，只记 snapshot_id 兑现不了"冻结后不再变"。DRAFT → FROZEN → RELEASED → OBSOLETE，作废不删除、必填原因；冻结过的不能删。基线间对比只读冻结副本（父件编码链 + 行号 + 子件编码匹配，跨版本也能对齐），详情里说明当前 BOM 是否已偏离基线。\n\n**未做**：基线差异导出、变更单引用基线的入口。',
+          '把某时点的正式配置固化成基线，供变更与追溯引用。\n\n**已交付**：草稿必须锁**顶层物料的具体版本**；冻结要求结构已发布，并把快照的 id、内容指纹、节点数与整棵树**抄进基线自己**（V1_29）—— 快照会被重发布覆盖、被撤销删除，只记 snapshot_id 兑现不了"冻结后不再变"。DRAFT → FROZEN → RELEASED → OBSOLETE，作废不删除、必填原因；冻结过的不能删。基线间对比只读冻结副本（父件编码链 + 行号 + 子件编码匹配，跨版本也能对齐），详情里说明当前 BOM 是否已偏离基线。变更单可以引用基线（变更前 / 变更后 / 相关），对比结果可导出 Excel。',
         tables: ['bom_baseline', 'bom_snapshot'],
-        features: ['基线命名与冻结', '基线间对比', '基线引用到变更单（未做）', '基线差异导出（未做）'],
+        features: ['基线命名与冻结', '基线间对比', '基线引用到变更单', '基线差异导出'],
         depends: ['BOM 结构', '差异对比']
       },
       {
@@ -496,13 +498,14 @@ export const MODULE_GROUPS = [
         path: 'bom/configurator',
         title: '超级 BOM / 变量配置',
         icon: 'SetUp',
-        status: 'RESERVED',
-        phase: '待确认',
+        status: 'READY',
+        phase: 'P4',
+        component: () => import('@/views/bom/ConfiguratorView.vue'),
         capCode: 'BOM_CONFIGURATOR',
         summary:
-          '**预留**：变量管理 + 配置条件规则引擎。客户为按单设计（ETO）、单件小批量，参数化配置的收益有限，所以先保 config_item + 四种生效性粒度。',
-        tables: ['config_item', 'effectivity'],
-        features: ['变量与取值域', '配置条件规则', '选配生成实例 BOM', '配置项生效性'],
+          '一份 BOM 放齐全部可选件，用变量和条件规则得出具体产品的 BOM。规则有三种：何时使用某一行、数量公式、选择之间的约束。生成的实例保存后固定不变，可导出 Excel。规则绑定在父件、子件和行号上，BOM 升版后仍然有效；找不到对应行时会标出来。',
+        tables: ['config_item', 'config_variable', 'config_rule', 'config_instance'],
+        features: ['变量与取值域', '条件、数量与约束规则', '规则检查', '选配生成实例 BOM', '用量汇总与导出'],
         depends: ['生效性', 'BOM 结构']
       }
     ]
@@ -602,12 +605,14 @@ export const MODULE_GROUPS = [
         path: 'process/card',
         title: '工艺卡片与文档',
         icon: 'Tickets',
-        status: 'RESERVED',
-        phase: '待确认',
+        status: 'READY',
+        phase: 'P4',
+        component: () => import('@/views/process/ProcessCardView.vue'),
         capCode: 'PROCESS_REF',
-        summary: '**预留**：工艺卡片（工序卡/过程卡）作为文档挂在工艺路线上，复用文档域能力。',
-        tables: ['doc', 'doc_part_link', 'sys_object_ref'],
-        features: ['工艺卡片模板', '按路线生成卡片', '卡片签审', '现场下发'],
+        summary:
+          '从工艺路线生成过程卡和工序卡，内容在生成时固定，路线以后改了会提示卡片已过时。卡片要经他人审核才能发布，发布后才能下发到工位并由接收人签收。模板可配置标题、列和签字栏。',
+        tables: ['process_card', 'process_card_template', 'process_card_issue'],
+        features: ['卡片模板', '按路线生成过程卡 / 工序卡', '审核与发布', '下发、签收与收回', '打印'],
         depends: ['图文档库', '工艺路线']
       },
       {
@@ -615,12 +620,14 @@ export const MODULE_GROUPS = [
         path: 'process/resource',
         title: '工艺资源与工装',
         icon: 'Suitcase',
-        status: 'RESERVED',
-        phase: '待确认',
+        status: 'READY',
+        phase: 'P4',
+        component: () => import('@/views/process/ProcessResourceView.vue'),
         capCode: 'PROCESS_REF',
-        summary: '**预留**：刀具、夹具、量具、辅料等工艺资源与材料定额公式（工装库归 MES，口径 8）。',
-        tables: ['sys_object_ref'],
-        features: ['工艺资源台账', '工装与工序绑定', '材料定额计算公式', '资源可用性'],
+        summary:
+          '设备、夹具、刀具、量具、模具台账，绑定到工序；数量不够、检定过期、维修或停用时给出提示。材料定额按可配置公式计算毛重、净重和利用率。库存与领用仍归 MES / 工装系统。',
+        tables: ['process_resource', 'process_op_resource', 'process_quota_formula'],
+        features: ['资源台账', '资源与工序绑定', '可用性检查', '材料定额公式'],
         depends: ['工序与工作中心']
       }
     ]
@@ -669,9 +676,9 @@ export const MODULE_GROUPS = [
           + '★ **系统目录（folderType=SYSTEM）不可改名/移动/删除**：它是「规则识别」的落点，'
           + '动它不会报错，只会让识别建议指向一个不存在的目录，然后没人知道识别为什么不好用了。\n\n'
           + '★ **删除不级联删文档**：有子目录或有文档时直接拒。一个目录下 40 份图纸，"删目录"若连带删图纸是没人能撤销的事故。\n\n'
-          + '**未做**：回收站、目录级权限继承（当前权限只到 FOLDER 域级）。',
+          + '**回收站**可恢复删除的文档和目录。**目录权限**对所有下级目录和其中的文档有效，只在角色权限之上增加。',
         tables: ['folder'],
-        features: ['目录树维护（已可用）', '新建 / 改名 / 移动 / 删除（已可用）', '移动实时防环（已可用）', '按目录统计文档数（已可用）', '目录级权限继承', '回收站'],
+        features: ['目录树维护（已可用）', '新建 / 改名 / 移动 / 删除（已可用）', '移动实时防环（已可用）', '按目录统计文档数（已可用）', '目录级权限继承（已可用）', '回收站（已可用）'],
         depends: ['图文档库']
       },
       {
@@ -819,13 +826,14 @@ export const MODULE_GROUPS = [
         path: 'doc/fulltext',
         title: '全文检索',
         icon: 'Search',
-        status: 'RESERVED',
-        phase: '待确认',
+        status: 'READY',
+        phase: 'P4',
+        component: () => import('@/views/doc/FullTextView.vue'),
         capCode: 'DOC_FULLTEXT',
         summary:
-          '**预留**：文件内容级全文索引。当前以结构化属性检索 + AI 问答替代。竞品有独立全文检索模块，我们判断 AI 检索可部分替代，但**结构化属性检索仍要补**（这一条是明确缺口，不是替代关系）。',
-        tables: [],
-        features: ['文件内容索引', '属性 + 全文混合检索', '结果高亮'],
+          '按文件内容检索：PDF 文字层、Word、Excel、PowerPoint 和文本文件。新文件由后台任务每分钟建立索引。结果按目录权限和文档密级过滤。扫描件没有文字层，搜不到内容；旧版 .doc 等不支持的格式会计入索引状态。',
+        tables: ['doc_text_index'],
+        features: ['文件内容索引', '属性 + 内容混合检索', '命中片段高亮', '索引状态与重建'],
         depends: ['图文档库', 'AI 助手']
       }
     ]
@@ -931,14 +939,14 @@ export const MODULE_GROUPS = [
         component: () => import('@/views/cad/Model3DView.vue'),
         summary:
           'WebGL 无插件看三维模型。**一条被低估的结论**：开源参照物 odooplm 的 plm_web_3d 是全仓第 3 大模块（55 个文件），说明"不装 CAD 也能看"是极高刚需。'
-          + '\n\n**已交付（档 1）**：glb / gltf / obj / stl 直读、轨道旋转缩放平移、自动取景、包围盒尺寸与三角面统计、'
+          + '\n\n**已交付**：glb / gltf / obj / stl 直读；step / iges / brep 在浏览器里用开源几何内核（OpenCascade）解析，不需要转换器；轨道旋转缩放平移、自动取景、包围盒尺寸与三角面统计、'
           + '页面上的格式矩阵（哪种格式能看、看不了的到底是什么原因）。'
-          + '\n\n★ **边界（不是待办，是采购决策）**：STEP / IGES 要几何内核（OCCT，档 2），SLDPRT / SLDASM 要商业内核（HOOPS 一类，档 3），'
-          + '两者都是**另行采购**的能力，不是"我们没做完"。格式矩阵摆在页面上，就是为了客户拖一个 STEP 进来时当场能看到原因。'
+          + '\n\n★ **SolidWorks 等厂商私有格式读不了**：需要另购商业组件。从 CAD 导出 STEP 即可预览。'
           + '\n\n★ 三维预览**不烘焙水印**：画布那层只是提示，截图与录屏都绕得过去；受控靠"谁能打开这份文档"（密级闸门）。',
         tables: ['sys_conversion_job'],
         features: [
           'GLTF / GLB / OBJ / STL 直读（已可用）',
+          'STEP / IGES / BREP 解析（已可用）',
           '旋转 / 缩放 / 平移 + 自动取景（已可用）',
           '包围盒尺寸与三角面统计（已可用）',
           '格式支持矩阵与不支持原因（已可用）'
@@ -980,7 +988,7 @@ export const MODULE_GROUPS = [
         capCode: 'CHANGE_CORE',
         component: () => import('@/views/change/ChangeRequestView.vue'),
         summary:
-          '**本项目最大的差异化，也是最大的风险**。三段式 Issue → Request → Order 全有专表；三个开源参照物里 ck-plm 完全没有变更专表、docdoku 无影响项回填、odooplm 只有 ECR —— 也就是说这块**没有任何参照物可以照抄**，必须自研。\n\n**已交付**：ECR 创建 → 关联问题 → 影响项（人工 + BOM 闭包/文档引用反查候选，机器算、人勾选）→ 可配置审批链状态机 → 批准后生成 ECO → **批量执行**（按处置策略逐项升版 / 失效 / 变号，整批一个事务）→ 验证通过或退回（REWORK）。\n\n★★ **业务锁不是权限**：锁定后任何人（含 ADMIN）都不可检出 —— 用 ACL 实现则管理员天然能绕过，等于没锁；锁是 `change_affected_item.locked` 一行业务状态，由检出口读它。\n\n**已交付（UC-CHG-05 AC-5）**：紧急快车道 —— 评估中的 ECR 跳过评审直接生成 ECO，ECO 上记补签欠账；补签由**另一位** CCB 完成前不能关闭（`/transition CLOSE` 与 `/verify` 两条关单路径都守）；「待补签的紧急变更」清单可单独筛出。能力 `CHANGE_EMERGENCY` **默认关闭**。\n\n**未做**：执行日志独立视图。',
+          '**本项目最大的差异化，也是最大的风险**。三段式 Issue → Request → Order 全有专表；三个开源参照物里 ck-plm 完全没有变更专表、docdoku 无影响项回填、odooplm 只有 ECR —— 也就是说这块**没有任何参照物可以照抄**，必须自研。\n\n**已交付**：ECR 创建 → 关联问题 → 影响项（人工 + BOM 闭包/文档引用反查候选，机器算、人勾选）→ 可配置审批链状态机 → 批准后生成 ECO → **批量执行**（按处置策略逐项升版 / 失效 / 变号，整批一个事务）→ 验证通过或退回（REWORK）。\n\n★★ **业务锁不是权限**：锁定后任何人（含 ADMIN）都不可检出 —— 用 ACL 实现则管理员天然能绕过，等于没锁；锁是 `change_affected_item.locked` 一行业务状态，由检出口读它。\n\n**已交付（UC-CHG-05 AC-5）**：紧急快车道 —— 评估中的 ECR 跳过评审直接生成 ECO，ECO 上记补签欠账；补签由**另一位** CCB 完成前不能关闭（`/transition CLOSE` 与 `/verify` 两条关单路径都守）；「待补签的紧急变更」清单可单独筛出。能力 `CHANGE_EMERGENCY` **默认关闭**。',
         tables: [
           'change_item',
           'change_order_request',
@@ -1008,7 +1016,7 @@ export const MODULE_GROUPS = [
         summary:
           '从 BOM 闭包表 + 文档引用反查，自动列出"改这一颗会影响谁"，每项标出反查路径。这是闭环的心脏：竞品的差距主要就在这里 —— 有影响分析但人工点执行，等于没闭环。\n\n**已交付**：`POST /changes/{id}/affected/suggest` 反查候选（BOM 闭包 + 文档引用），**候选不落库** —— 机器算得宽（一颗标准件能被几百个父件引用），全量入库等于把一张没人看的清单当成"评估过了"；入库要人勾。候选入口在变更单页，本模块没有独立页面。\n\n**AI 逐项解释（V1_37）**：变更单详情与候选对话框里，已评估项与候选逐项给出「为什么受影响、要注意什么」—— 风险标记（未评估 / 未发布 / 上级已发布须升版 / 隔代 / 已锁）由代码判，AI 只写说明、不替人决定纳入或排除；AI 没写到的项给系统说明。\n\n**影响分析页（2026-10-21）**：`GET /changes/{id}/impact` 代码算（不依赖 AI 开关），已评估 / 未评估候选两张表、按风险筛选、每项带反查原因（父件 / 层级 / 行号路径）；候选评审只有两个动作 —— 纳入（升版）或明确排除（确认不影响，必须写依据），两者都落成影响项留痕；导出 xlsx 两个 sheet（不合并成一张，防筛选后混淆）。同一对象已在影响项里的不再算候选（执行后反查会走到本单自己升出的新版）。\n\n**未做**：反查路径的图形化（逐层父件链）—— 现在给的是文字原因。',
         tables: ['change_affected_item', 'bom_closure', 'doc_ref_link'],
-        features: ['按闭包自动展开影响面', '候选不落库、人工勾选', '每项标注反查路径与风险（AI 逐项解释）', '人工标"确认不影响"', '影响面导出与评审'],
+        features: ['按闭包自动展开影响面', '候选不落库、人工勾选', '每项标注反查路径与风险（AI 逐项解释）', '影响路径图', '人工标"确认不影响"', '影响面导出与评审'],
         depends: ['BOM 反查被引用', '文档-物料关联']
       },
       {
@@ -1057,7 +1065,7 @@ export const MODULE_GROUPS = [
         capCode: 'CHG_NOTICE',
         component: () => import('@/views/change/ChangeNoticeView.vue'),
         summary:
-          '客户需求点名的两大交付物之一（变更申请单 / 变更通知单）。收件人由**通知组**驱动而不是手填 —— 让"该通知谁"变成数据。\n\n**已交付（UC-CHG-06）**：通知单挂在 ECO 上（ECR 阶段拒绝）、生效性必填；通知组 DYNAMIC 规则在签发时实时解析，回执行记 `group_id` 回答"为什么通知了他"；回执 SENT → READ → ACKED，逐个收件人各自成败（失败记 FAILED + 原因，不影响其他人）；未签收清单导出。\n\n★ **站内签收不需要插件**：邮件 / OA 没有可用的 NOTIFY_CHANNEL 实现时自动退回站内并提示（V1_28 摘掉了能力上的插件依赖，docs/20 坑 69 同源）。\n\n**未做**：通知单打印模板、通知组维护页（当前改 `sys_notify_group` 数据）。',
+          '客户需求点名的两大交付物之一（变更申请单 / 变更通知单）。收件人由**通知组**驱动而不是手填 —— 让"该通知谁"变成数据。\n\n**已交付（UC-CHG-06）**：通知单挂在 ECO 上（ECR 阶段拒绝）、生效性必填；通知组 DYNAMIC 规则在签发时实时解析，回执行记 `group_id` 回答"为什么通知了他"；回执 SENT → READ → ACKED，逐个收件人各自成败（失败记 FAILED + 原因，不影响其他人）；未签收清单导出。\n\n★ **站内签收不需要插件**：邮件 / OA 没有可用的 NOTIFY_CHANNEL 实现时自动退回站内并提示（V1_28 摘掉了能力上的插件依赖，docs/20 坑 69 同源）。\n\n**打印**：模板可配置标题、打印内容、签字栏和纸张。通知组在「通知组」页维护。',
         tables: ['change_notice', 'change_notice_recipient', 'sys_notify_group', 'sys_notify_group_member'],
         features: ['通知单生成与打印', '通知组驱动收件人', '送达与签收记录', '按变更范围自动选组'],
         depends: ['变更单（ECR / ECO）', '通知组']
@@ -1114,14 +1122,14 @@ export const MODULE_GROUPS = [
         path: 'project',
         title: '项目管理',
         icon: 'Calendar',
-        status: 'RESERVED',
-        phase: '待确认',
+        status: 'READY',
+        phase: 'P4',
+        component: () => import('@/views/project/ProjectListView.vue'),
         capCode: 'PROJECT_REF',
         summary:
-          '**预留**：项目立项、任务分解、根件维护、输出包。口径同工艺 —— 走 sys_object_ref 把物料/BOM 归属到项目任务，不给项目建实体域。'
-          + ' ⚠️ 客户操作手册**整章讲项目管理**，且"项目任务与 BOM 任务的耦合"是它的核心逻辑，这一条要客户明确归属。',
-        tables: ['sys_object_ref', 'sys_ref_domain'],
-        features: ['项目立项与分类', '任务分解（WBS）', '根件维护', '输出包与评审', '项目三色灯'],
+          '项目清单：立项、项目经理、进度、工时和红黄绿灯。灯由任务数据算出，不能手工改。',
+        tables: ['project', 'project_member'],
+        features: ['项目立项与分类', '顶层物料', '项目三色灯', '结项检查'],
         depends: ['引用位与外部状态', '物料主数据']
       },
       {
@@ -1129,12 +1137,14 @@ export const MODULE_GROUPS = [
         path: 'project/plan',
         title: '项目计划与工时',
         icon: 'Clock',
-        status: 'RESERVED',
-        phase: '待确认',
+        status: 'READY',
+        phase: 'P4',
+        component: () => import('@/views/project/ProjectPlanView.vue'),
         capCode: 'PROJECT_REF',
-        summary: '**预留**：计划编制、依赖关系、工时填报与看板。竞品在此有 20 条三级功能（项目计划是其最大二级模块）。',
-        tables: ['sys_object_ref'],
-        features: ['计划与甘特', '任务依赖', '工时填报与审批', '工时看板'],
+        summary:
+          '一个项目的计划：阶段 / 任务 / 里程碑、前后置与关键路径、甘特图、按前后置顺延；输出物提交与评审（引用图文档或物料）；工时按周填报并由项目经理审批。必交输出物没有通过时，任务和项目都不能完成。',
+        tables: ['project_task', 'project_task_dep', 'project_deliverable', 'project_timesheet'],
+        features: ['任务分解与甘特', '前后置、关键任务与顺延', '输出物与评审', '工时填报与审批'],
         depends: ['项目管理']
       },
       {
@@ -1142,12 +1152,14 @@ export const MODULE_GROUPS = [
         path: 'project/issues',
         title: '质量问题',
         icon: 'WarningFilled',
-        status: 'RESERVED',
-        phase: '待确认',
+        status: 'READY',
+        phase: 'P4',
+        component: () => import('@/views/project/QualityView.vue'),
         capCode: 'QMS_REF',
-        summary: '**预留**：物料/BOM 关联质量问题单与检验结果。走引用位，不建质量实体域（QMS 归质量系统）。',
-        tables: ['sys_object_ref'],
-        features: ['质量问题单引用', '检验结果引用', '问题-物料追溯'],
+        summary:
+          '质量问题从登记、分析、整改到验证关闭；整改的人不能自己验证。可以一键转成变更问题。检验结果在这里登记并链接到外部质量系统的报告。追溯页列出用到该物料的上级、相关问题和检验结果。',
+        tables: ['quality_issue', 'quality_inspection'],
+        features: ['质量问题单', '检验结果登记', '转变更问题', '问题-物料追溯'],
         depends: ['引用位与外部状态']
       }
     ]
@@ -1310,10 +1322,9 @@ export const MODULE_GROUPS = [
         phase: 'P4',
         component: () => import('@/views/report/ReportView.vue'),
         summary: '跨域取数的固定报表。**读侧**能力，不新增实体表，全部从既有域现算。'
-          + '\n\n**已交付**：物料 / 文档 / BOM / 变更四张报表，按期间（含两端）与组织（含下级）筛选，每张表写明口径，导出 Excel（首行带口径）。'
-          + '项目报表待项目域启用（项目管理为预留模块）。',
+          + '\n\n**已交付**：物料 / 文档 / BOM / 变更 / 项目五张报表，按期间（含两端）与组织（含下级）筛选，每张表写明口径，导出 Excel（首行带口径）。',
         tables: [],
-        features: ['物料报表', '文档报表', 'BOM 报表', '变更报表', '导出 Excel'],
+        features: ['物料报表', '文档报表', 'BOM 报表', '变更报表', '项目报表', '导出 Excel'],
         depends: ['物料主数据', '图文档库', 'BOM 结构', '变更管理']
       }
     ]
@@ -1506,7 +1517,7 @@ export const MODULE_GROUPS = [
         capCode: 'AI_MCP',
         summary: 'AI 助手的接入凭证，**权限绑在密钥对应的用户上** —— 这也是 AI 工具级权限裁剪的实现方式（照 odooplm 的 Key 绑用户模型）。',
         tables: ['sys_api_key', 'sys_acl_entry'],
-        features: ['密钥签发与吊销（明文只显示一次）', '绑定用户与权限', '调用审计（审计带 api_key_id）', '额度与限流（未做）'],
+        features: ['密钥签发与吊销（明文只显示一次）', '绑定用户与权限', '调用审计（审计带 api_key_id）', '每分钟上限与每日额度'],
         depends: ['用户与组织'],
         component: () => import('@/views/ai/ApiKeyView.vue')
       },
@@ -1530,12 +1541,14 @@ export const MODULE_GROUPS = [
         path: 'system/workbench',
         title: '我的工作台',
         icon: 'Monitor',
-        status: 'RESERVED',
-        phase: '待确认',
+        status: 'READY',
+        phase: 'P4',
+        component: () => import('@/views/system/WorkbenchView.vue'),
         capCode: 'WORKBENCH',
-        summary: '**预留**：我的待办 / 我的文档 / 消息 / 审批中心 / 任务中心。竞品有 29 条三级功能，属纯体验项，优先级低于变更闭环。',
+        summary:
+          '集中显示需要我处理的事：审批、任务、签收和确认，以及我提交的单、检出的物料、最近的文档和通知。每一条都直接链接到处理页面。',
         tables: [],
-        features: ['我的待办', '我的文档', '消息通知', '审批中心', '任务中心'],
+        features: ['我的待办', '我提交的', '我的文档与检出', '通知'],
         depends: ['变更管理']
       }
     ]

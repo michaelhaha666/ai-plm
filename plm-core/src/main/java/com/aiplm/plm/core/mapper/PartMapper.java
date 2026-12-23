@@ -11,6 +11,10 @@ import java.util.List;
 /** Data access for {@code part}. */
 public interface PartMapper extends BaseMapper<Part> {
 
+    /** Locking read: sees numbers committed after this transaction took its snapshot. */
+    @Select("SELECT COUNT(*) FROM part WHERE tenant_id = #{tenantId} AND part_number = #{number} AND deleted_at = 0 FOR SHARE")
+    int countNumberLocked(@Param("tenantId") long tenantId, @Param("number") String number);
+
     /**
      * 按 IBA 属性检索物料 —— <b>专用 SQL，不走 QueryWrapper</b>。
      *

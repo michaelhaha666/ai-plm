@@ -54,6 +54,7 @@ import com.aiplm.plm.core.service.BomImportService;
 import com.aiplm.plm.core.service.BomStructureService;
 import com.aiplm.plm.core.service.BomTreeService;
 import com.aiplm.plm.core.service.CapabilityService;
+import com.aiplm.plm.core.service.DupRuleService;
 import com.aiplm.plm.core.service.MdDictService;
 import com.aiplm.plm.core.service.ObjectRefService;
 import com.aiplm.plm.core.service.PartService;
@@ -131,6 +132,9 @@ public class BomImportServiceImpl implements BomImportService {
     private final AuditService auditService;
     private final MdLifecycleStateMapper lifecycleStateMapper;
     private final MdClassificationMapper classificationMapper;
+    private final DupRuleService dupRuleService;
+    /** More notes than this about suspected duplicates would hide the other notes */
+    private static final int MAX_DUP_NOTES = 20;
     /** Runs in its own transaction, so what it writes survives a rollback of the caller. */
     private final TransactionTemplate independentTx;
 
@@ -155,6 +159,7 @@ public class BomImportServiceImpl implements BomImportService {
                                 AuditService auditService,
                                 MdLifecycleStateMapper lifecycleStateMapper,
                                 MdClassificationMapper classificationMapper,
+                                DupRuleService dupRuleService,
                                 PlatformTransactionManager txManager) {
         this.templateMapper = templateMapper;
         this.jobMapper = jobMapper;
@@ -177,6 +182,7 @@ public class BomImportServiceImpl implements BomImportService {
         this.auditService = auditService;
         this.lifecycleStateMapper = lifecycleStateMapper;
         this.classificationMapper = classificationMapper;
+        this.dupRuleService = dupRuleService;
         this.independentTx = new TransactionTemplate(txManager);
         this.independentTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -871,7 +877,48 @@ public class BomImportServiceImpl implements BomImportService {
             }
         }
 
+        checkDuplicates(tpl, rows, errors, notes);
         return new ValidationOut(errors, rows, notes);
+    }
+
+    /**
+     * Applies the duplicate-check rules to the parts this file would create. A blocking rule gives an
+     * error, a warning rule a note. Rows with the number of an existing part or of an earlier row reuse
+     * that part and are not checked.
+     */
+    private void checkDuplicates(ImportTemplate tpl, List<RowCtx> rows, List<ImportErrorVO> errors, List<String> notes) {
+        MdTypeDefinition type = requireType(tpl.typeCode, TenantContext.get());
+        Set<String> seen = new HashSet<>();
+        List<RowCtx> fresh = rows.stream().filter(r -> {
+            String number = trimToNull(r.raw.get("partNumber"));
+            return r.part == null && trimToNull(r.raw.get("name")) != null && (number == null || seen.add(number));
+        }).toList();
+        List<DupRuleService.Result> results = dupRuleService.findAll(fresh.stream().map(r -> {
+            CreatePartCmd c = createCmd(tpl, r, type);
+            return new DupRuleService.Candidate(c.name(), c.typeId(), c.classificationId(), c.unit(), c.sourceType(),
+                    c.attributes());
+        }).toList());
+        int warned = 0;
+        for (int i = 0; i < fresh.size(); i++) {
+            DupRuleService.Result r = results.get(i);
+            if (r.matches().isEmpty()) {
+                continue;
+            }
+            RowCtx ctx = fresh.get(i);
+            DupRuleService.Match m = r.matches().get(0);
+            String msg = "第 " + ctx.rowNo + " 行「" + trimToNull(ctx.raw.get("name")) + "」与"
+                    + (m.id() == null ? "本文件前面的一行" : "已有物料 " + m.partNumber() + "（" + m.name() + "）")
+                    + "疑似重复（规则「" + r.ruleName() + "」）";
+            if (r.blocked()) {
+                errors.add(err(ctx.rowNo, tpl.fieldToCol().get("name"), "name", "DUPLICATE", msg,
+                        trimToNull(ctx.raw.get("name"))));
+            } else if (++warned <= MAX_DUP_NOTES) {
+                notes.add(msg);
+            }
+        }
+        if (warned > MAX_DUP_NOTES) {
+            notes.add("另有 " + (warned - MAX_DUP_NOTES) + " 行疑似与已有物料重复，未逐条列出");
+        }
     }
 
     /**
@@ -933,28 +980,10 @@ public class BomImportServiceImpl implements BomImportService {
         if (ctx.part != null) {
             return ctx.part;
         }
-        Map<String, Object> attributes = new LinkedHashMap<>();
-        for (Map.Entry<String, String> e : tpl.ibaMap.entrySet()) {
-            String v = trimToNull(ctx.raw.get(e.getKey()));
-            if (v != null) {
-                // 字典绑定的字段写解析后的 code（SUPPLY_TYPE → WAREHOUSE），
-                // 自由文本写原文 —— IBA 的检索语义建立在 code 上
-                Object resolved = ctx.resolved.get(e.getKey());
-                attributes.put(e.getValue(), resolved != null ? resolved : v);
-            }
-        }
-        CreatePartCmd cmd = new CreatePartCmd(
-                nvl(trimToNull(ctx.raw.get("name")), "导入物料-第" + ctx.rowNo + "行"),
-                type.getId(),
-                classificationIdOf(trimToNull(ctx.raw.get("clsCode"))),
-                ctx.unit,
-                nvl((String) ctx.resolved.get("partSourceType"), "BUY"),
-                null, null, null,
-                trimToNull(ctx.raw.get("remark")),
-                attributes.isEmpty() ? null : attributes);
         PartDetailVO created = partService.createWithNumber(
-                cmd, trimToNull(ctx.raw.get("partNumber")));
+                createCmd(tpl, ctx, type), trimToNull(ctx.raw.get("partNumber")));
         Long partId = created.header().id();
+
 
         // E1 的落地：material_text 存脏原文（导入通道的真实输入），
         // MATERIAL IBA 已随 createWithNumber 的 saveForIteration 写入归一化值。
@@ -991,6 +1020,29 @@ public class BomImportServiceImpl implements BomImportService {
         // 创建响应里就带着当前大版本，顺手缓存：resolveRevision 因此不必再查一次 latest
         ctx.revision = created.currentRevision();
         return p;
+    }
+
+    /** The part that a row describes. Preview and commit both use it, so they judge the same data. */
+    private CreatePartCmd createCmd(ImportTemplate tpl, RowCtx ctx, MdTypeDefinition type) {
+        Map<String, Object> attributes = new LinkedHashMap<>();
+        for (Map.Entry<String, String> e : tpl.ibaMap.entrySet()) {
+            String v = trimToNull(ctx.raw.get(e.getKey()));
+            if (v != null) {
+                // 字典绑定的字段写解析后的 code（SUPPLY_TYPE → WAREHOUSE），
+                // 自由文本写原文 —— IBA 的检索语义建立在 code 上
+                Object resolved = ctx.resolved.get(e.getKey());
+                attributes.put(e.getValue(), resolved != null ? resolved : v);
+            }
+        }
+        return new CreatePartCmd(
+                nvl(trimToNull(ctx.raw.get("name")), "导入物料-第" + ctx.rowNo + "行"),
+                type.getId(),
+                classificationIdOf(trimToNull(ctx.raw.get("clsCode"))),
+                ctx.unit,
+                nvl((String) ctx.resolved.get("partSourceType"), "BUY"),
+                null, null, null,
+                trimToNull(ctx.raw.get("remark")),
+                attributes.isEmpty() ? null : attributes);
     }
 
     /**

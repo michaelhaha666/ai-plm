@@ -31,7 +31,10 @@ public interface MdDictService {
      */
     List<DictTypeVO> listTypes();
 
-    /** 某类型下的全部项（含已停用的 —— 配置页要能把它启用回来） */
+    /**
+     * 某类型下的全部项（含已停用的 —— 配置页要能把它启用回来）。
+     * Has no permission check, because other services call it for users without rights on master data.
+     */
     List<MdDict> listAllByType(String dictType);
 
     MdDict create(MdDict item);

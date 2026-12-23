@@ -262,7 +262,19 @@ public class AiController {
         return R.ok(apiKeyService.issue(body.path("keyName").asText(null),
                 body.hasNonNull("userId") ? Long.valueOf(body.path("userId").asText()) : null,
                 body.hasNonNull("expiresInDays") ? body.path("expiresInDays").asInt() : null,
-                body.path("scopes").asText(null), body.path("purpose").asText(null)));
+                body.path("scopes").asText(null), body.path("purpose").asText(null),
+                intOrNull(body, "ratePerMinute"), intOrNull(body, "dailyQuota")));
+    }
+
+    /** Changes rate limit and daily quota of a key; a missing or null value removes the limit. */
+    @PutMapping("/keys/{id}/limits")
+    public R<Void> updateKeyLimits(@PathVariable Long id, @RequestBody JsonNode body) {
+        apiKeyService.updateLimits(id, intOrNull(body, "ratePerMinute"), intOrNull(body, "dailyQuota"));
+        return R.ok();
+    }
+
+    private static Integer intOrNull(JsonNode body, String field) {
+        return body.hasNonNull(field) ? body.path(field).asInt() : null;
     }
 
     @GetMapping("/keys/users")

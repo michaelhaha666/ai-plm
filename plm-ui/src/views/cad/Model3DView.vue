@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import { docApi } from '@/api'
 import { getToken, toastError } from '@/api/request'
+import { MODEL_FORMATS } from '@/utils/modelFormats'
 import ModelViewer from '@/components/ModelViewer.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import SectionCard from '@/components/SectionCard.vue'
@@ -11,12 +12,8 @@ import EmptyState from '@/components/EmptyState.vue'
 /**
  * 三维轻量预览（不装 CAD 也能看）。
  *
- * ★★ **这一页的状态是「档 1 已落地、档 2/3 未做」，必须如实说**：
- *   · 档 1（已可用）：glb / gltf / obj / stl 直读，浏览器里 WebGL 渲染；
- *   · 档 2（未做）：STEP / IGES 需要几何内核（OCCT）转成 glTF；
- *   · 档 3（未做）：SolidWorks 原生格式，要商业内核（HOOPS 一类）。
- *   把"档 1 能用"说成"三维预览已完成"，客户拿一个 STEP 上来就会得到一片空白 ——
- *   而他会先怀疑文件坏了，不会怀疑我们没做。
+ * Works for glTF, OBJ and STL directly and for STEP, IGES and BREP through a geometry kernel in the
+ * browser. SolidWorks and other native formats need licensed software; the page says so.
  *
  * ★ 三维预览**不烘焙水印**：画布上那层只是提示，截图与录屏都绕得过去。
  *   三维场景要做水印只能走后处理着色器，那属于受控三维的范畴，不在这一档。
@@ -28,8 +25,6 @@ const loading = ref(false)
 const blobUrl = ref('')
 const errText = ref('')
 
-/** 浏览器能直接解析的三维格式；源为 STEP/SLDPRT 时必须先有转换器产出 */
-const MODEL_FORMATS = ['GLB', 'GLTF', 'OBJ', 'STL']
 const isModel = computed(() => MODEL_FORMATS.includes((info.value?.format || '').toUpperCase()))
 
 /**
@@ -42,8 +37,8 @@ const FORMAT_MATRIX = [
   { format: 'GLB / GLTF', ok: true, why: 'three.js 原生支持，PBR 材质与层级都保留' },
   { format: 'OBJ', ok: true, why: '纯几何，灰色默认材质（OBJ 不带材质）' },
   { format: 'STL', ok: true, why: '只有三角面，没有装配层级' },
-  { format: 'STEP / IGES', ok: false, why: '需要几何内核（OCCT 一类）先转 glTF；属转换器插件，未装则返回 UNSUPPORTED' },
-  { format: 'SLDPRT / SLDASM', ok: false, why: '需商业内核（HOOPS 一类），不在当前档位' },
+  { format: 'STEP / IGES / BREP', ok: true, why: '在浏览器里用开源几何内核（OpenCascade）解析，第一次打开要多下载约 8 MB' },
+  { format: 'SLDPRT / SLDASM', ok: false, why: '厂商私有格式，需要另购商业组件；请从 CAD 导出 STEP 再上传' },
   { format: 'PDF / DWG / DXF', ok: false, why: '二维产物，走图文档库的在线预览，不是三维预览' }
 ]
 
@@ -95,10 +90,9 @@ onBeforeUnmount(release)
 
 <template>
   <div class="plm-page">
-    <PageHeader title="三维轻量预览" subtitle="WebGL 无插件看三维模型。当前只有「浏览器能直读」的那一档是真的。">
+    <PageHeader title="三维轻量预览" subtitle="不装 CAD 也能看三维模型，支持 STEP、IGES、glTF、OBJ、STL。">
       <template #help>
-        已可用：glb / gltf / obj / stl 直读。未做：STEP / IGES 需要几何内核（OCCT）转 glTF；
-        SolidWorks 原生格式需要商业内核。三维预览不烘焙水印 —— 画布上那层只是提示，截图绕得过去。
+        SolidWorks 等原生格式需要另购商业组件，请从 CAD 导出 STEP 再上传。大装配解析可能要几十秒。三维预览不烘焙水印 —— 画布上那层只是提示，截图绕得过去。
       </template>
     </PageHeader>
 
@@ -113,7 +107,7 @@ onBeforeUnmount(release)
           <el-alert v-if="errText" type="warning" :closable="false" class="mb8" :title="errText" />
           <el-alert v-if="info && info.ready && !isModel" type="info" :closable="false" class="mb8"
                     title="这个格式不能直接在浏览器里渲染"
-                    :description="`当前产物格式 = ${info.format}。浏览器能直读的只有 ${MODEL_FORMATS.join(' / ')}；STEP 之类要先装转换器转成 glTF。`" />
+                    :description="`当前产物格式 = ${info.format}。能看的格式：${MODEL_FORMATS.join(' / ')}。`" />
           <el-alert v-if="info" type="info" :closable="false" class="mb8"
                     :title="`产物格式 ${info.format}`" :description="info.note || ''" />
         </SectionCard>
@@ -122,11 +116,11 @@ onBeforeUnmount(release)
       <el-col :xs="24" :lg="16" class="side">
         <SectionCard title="模型" data-test="model3d-canvas">
           <EmptyState v-if="!blobUrl" title="左边选一个文档开始预览"
-                      hint="只有转换产物是 glTF/GLB/OBJ/STL 时才走 WebGL 渲染" />
+                      hint="支持 STEP、IGES、glTF、OBJ、STL" />
           <ModelViewer v-else :url="blobUrl" :format="info?.format || ''" :watermark="info?.watermarkText || ''" />
         </SectionCard>
 
-        <SectionCard title="能看什么格式" tag="浏览器直读能力，与转换器无关">
+        <SectionCard title="能看什么格式" tag="浏览器读取，不需要转换器">
           <div class="fmt-list">
             <div v-for="f in FORMAT_MATRIX" :key="f.format" class="fmt-row">
               <span class="plm-mono fmt-name">{{ f.format }}</span>
@@ -136,10 +130,6 @@ onBeforeUnmount(release)
               <span class="fmt-why">{{ f.why }}</span>
             </div>
           </div>
-          <p class="plm-dim" style="margin: 10px 0 0; line-height: 1.7">
-            这张矩阵说的是<b>浏览器能不能自己解析</b>。STEP / SLDPRT 这类要靠转换器先转成 glTF
-            （见「转换器与任务」），转换器属插件，没装就是没有 —— 不是文件坏了。
-          </p>
         </SectionCard>
       </el-col>
     </el-row>

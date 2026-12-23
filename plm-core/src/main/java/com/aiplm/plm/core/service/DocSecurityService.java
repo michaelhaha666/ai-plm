@@ -80,6 +80,12 @@ public interface DocSecurityService {
      */
     void requireReadableByFile(Long fileId);
 
+    /**
+     * Permission to read a file. Users without a general right on files may read the primary file of a
+     * document they may read, for example one in a folder that was shared with them.
+     */
+    void requireFilePermission(Long fileId);
+
     /** 预览/打印要叠加的水印文案；不需要水印时返回 null。 */
     String watermarkText(Long docId);
 

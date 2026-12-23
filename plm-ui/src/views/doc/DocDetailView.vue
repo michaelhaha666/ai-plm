@@ -284,6 +284,7 @@ onMounted(load)
         <el-button :disabled="!header.fileId" @click="openFile(header.fileId, header.fileName)">
           <el-icon style="margin-right: 4px"><Download /></el-icon>下载
         </el-button>
+        <el-button v-if="header.fileId" data-test="doc-preview" @click="router.push({ path: '/doc/preview', query: { docId: header.id } })">预览</el-button>
         <template v-if="canTransitDoc">
           <el-button v-for="t in docOtherTransitions" :key="t.toState" :loading="acting" @click="transit(t)">
             {{ transitionAction(t) }}
