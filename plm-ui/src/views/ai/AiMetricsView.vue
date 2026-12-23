@@ -82,7 +82,7 @@ onMounted(load)
       <div>
         <h2 class="plm-page-title">AI提升效果</h2>
         <p class="plm-page-desc">
-          人工操作占比、AI 写操作的修改 / 撤销 / 抽检结果 —— 自治级别按证据升级、各模块定 AI 提升目标的依据（docs/21 §3.6）。
+          人工操作占比、AI 写操作的修改 / 撤销 / 抽检结果 —— 自治级别按证据升级、各模块定 AI 提升目标的依据。
         </p>
       </div>
       <div>
@@ -223,6 +223,6 @@ onMounted(load)
 <style scoped>
 .sec { margin: 16px 0 8px; font-size: 13px; }
 .bar-row { display: flex; align-items: center; gap: 8px; }
-.bar { flex: 1; height: 8px; background: var(--el-fill-color-light, #f0f2f5); border-radius: 4px; overflow: hidden; max-width: 260px; }
-.bar-fill { height: 100%; background: var(--el-color-primary, #409eff); }
+.bar { flex: 1; height: 8px; background: var(--el-fill-color-light, var(--plm-neutral-bg)); border-radius: 4px; overflow: hidden; max-width: 260px; }
+.bar-fill { height: 100%; background: var(--el-color-primary, var(--plm-primary)); }
 </style>

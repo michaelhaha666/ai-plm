@@ -191,7 +191,7 @@ onMounted(load)
                 已配置 {{ row.secretHint }}
               </el-tag>
               <el-tag v-else-if="row.authType !== 'NONE'" size="small" type="danger" effect="light">
-                ★ 未配置
+                未配置
               </el-tag>
               <span v-else class="plm-dim">—</span>
             </template>

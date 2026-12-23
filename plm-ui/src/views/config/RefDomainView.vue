@@ -154,7 +154,7 @@ onMounted(() => { load(); loadStale() })
       <div>
         <h2 class="plm-page-title">引用位与外部状态</h2>
         <PlmPageDesc>
-          外部系统的数据**不进业务表的列**。登记一个域 = 开一类引用位；挂引用、存外部状态都在独立的关联表里。
+          外部系统的数据<b>不进业务表的列</b>。登记一个域 = 开一类引用位；挂引用、存外部状态都在独立的关联表里。
         </PlmPageDesc>
       </div>
       <div>
@@ -230,7 +230,7 @@ onMounted(() => { load(); loadStale() })
       <el-form :model="form" label-width="110px">
         <el-form-item label="域编码" required>
           <el-input v-model="form.domainCode" placeholder="如 CAPP / PMS / QMS" />
-          <div class="hint">★ 创建后不可修改：它会被写进每一行引用，改了就是孤儿值。</div>
+          <div class="hint">创建后不可修改：它会被写进每一行引用，改了就是孤儿值。</div>
         </el-form-item>
         <el-form-item label="名称" required>
           <el-input v-model="form.name" />
@@ -270,8 +270,8 @@ onMounted(() => { load(); loadStale() })
 <style scoped>
 .page { padding: 16px; }
 .page__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.muted { color: #909399; font-size: 12px; }
-.hint { color: #909399; font-size: 12px; margin-top: 4px; }
-.why { color: #e6a23c; font-size: 11px; }
+.muted { color: var(--plm-text-3); font-size: 12px; }
+.hint { color: var(--plm-text-3); font-size: 12px; margin-top: 4px; }
+.why { color: var(--plm-warning); font-size: 11px; }
 .mono { font-family: Consolas, monospace; font-size: 12px; }
 </style>

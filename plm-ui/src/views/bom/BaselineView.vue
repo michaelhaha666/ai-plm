@@ -235,8 +235,8 @@ onMounted(load)
           <template #default="{ row }">{{ row.frozenAt ? fmtTime(row.frozenAt) : '—' }}</template>
         </el-table-column>
         <el-table-column prop="baselineDate" label="基线日期" width="110" />
+        <template #empty><EmptyState compact title="还没有基线 —— 从一个已发布的设计 BOM 开始" /></template>
       </el-table>
-      <el-empty v-if="!loading && !rows.length" description="还没有基线 —— 从一个已发布的设计 BOM 开始" />
     </el-card>
 
     <el-drawer v-model="drawer" :title="(cur?.baselineCode || '') + ' · ' + (cur?.name || '')" size="52%">
@@ -317,8 +317,8 @@ onMounted(load)
 </template>
 
 <style scoped>
-.toolbar { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
-.muted { color: #909399; font-size: 12px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+.muted { color: var(--plm-text-3); font-size: 12px; }
 .btns { display: flex; gap: 8px; margin-top: 14px; }
 .note { margin-top: 10px; }
 .pre { white-space: pre-wrap; }

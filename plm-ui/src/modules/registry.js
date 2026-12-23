@@ -747,6 +747,9 @@ export const MODULE_GROUPS = [
         status: 'READY',
         phase: 'P3',
         capCode: 'DOC_SIGN',
+        // 没有独立页面的可用模块：entries 告诉人去哪里用
+        lead: '签署在图纸详情页右栏完成；谁能签哪一位，在角色与权限里绑定。',
+        entries: [{ label: '去图文档库签署', path: '/doc' }, { label: '配置签署位与角色', path: '/system/roles' }],
         summary:
           '**已交付（入口在图纸详情页右栏「电子签章」）**：按签署位签（设计/校对/审核/批准/标准化，字典 SIGN_SLOT），'
           + '签章值 = 文件 SHA-256 摘要 + 签名 + 位置，**不落私钥**；换文件即 INVALID；必签位没签齐不许发布（UC-DOC-07）。'
@@ -1230,6 +1233,8 @@ export const MODULE_GROUPS = [
         status: 'READY',
         phase: 'PA',
         capCode: 'AI_MCP',
+        lead: '让外部 AI 客户端通过 MCP 端点 POST /mcp 读写 PLM。先签发一个 API 密钥，权限与绑定用户一致。',
+        entries: [{ label: '签发 API 密钥', path: '/system/api-keys' }],
         summary:
           '**唯一可能反超商业产品的一格**。三家商业 PLM 到 2026 年仍以"分析看板 + 少量 copilot"为主，没有一家公开生产级 MCP 接口设计；开源参照物 odooplm 的 16 个 MCP 工具是目前唯一完整可读的 PLM-AI 接口，我们在此基础上前进。工具列表**按用户权限裁剪**。',
         tables: ['sys_api_key', 'sys_acl_entry'],
@@ -1324,6 +1329,7 @@ export const MODULE_GROUPS = [
         key: 'sys-user',
         ai: [{ key: 'roleSuggest', name: '角色授权建议', level: 'L2 签字位' }],
         path: 'system/users',
+        perm: 'MANAGE_PERM',
         title: '用户与组织',
         icon: 'User',
         status: 'READY',
@@ -1337,6 +1343,7 @@ export const MODULE_GROUPS = [
       {
         key: 'sys-role',
         path: 'system/roles',
+        perm: 'MANAGE_PERM',
         title: '角色与权限',
         icon: 'Key',
         status: 'READY',
@@ -1490,6 +1497,7 @@ export const MODULE_GROUPS = [
         key: 'sys-apikey',
         ai: [{ key: 'mcp', name: 'API Key 管理', level: '—' }],
         path: 'system/api-keys',
+        perm: 'MANAGE_PERM',
         title: 'API 密钥',
         icon: 'Key',
         status: 'READY',
@@ -1505,6 +1513,7 @@ export const MODULE_GROUPS = [
         key: 'sys-audit',
         ai: [{ key: 'search', name: '问操作记录', level: 'L0' }],
         path: 'system/audit',
+        perm: 'MANAGE_PERM',
         title: '审计日志',
         icon: 'Notebook',
         status: 'READY',

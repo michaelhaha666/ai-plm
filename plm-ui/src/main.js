@@ -8,12 +8,20 @@ import * as ElementPlusIcons from '@element-plus/icons-vue'
 // 反过来的话 :root 里的 CSS 变量会被 Element Plus 覆盖回去，
 // 表现为"主色改了但按钮还是默认蓝"这种找不到原因的现象。
 import 'element-plus/dist/index.css'
+import 'element-plus/theme-chalk/dark/css-vars.css'
 import './styles/index.css'
 
 import App from './App.vue'
 import router from './router'
-import { ALL_MODULES, MODULE_GROUPS, MODULE_STATUS } from './modules/registry'
+import { ALL_MODULES, MODULE_GROUPS, MODULE_STATUS } from './modules/registry'
+
 import PlmPageDesc from './components/PlmPageDesc.vue'
+import EmptyState from './components/EmptyState.vue'
+import ElEmptyCompat from './components/ElEmptyCompat.vue'
+import { initTheme } from './modules/theme'
+
+// 挂载前就定下主题，否则深色用户每次刷新都会先闪一下白屏
+initTheme()
 
 const app = createApp(App)
 
@@ -44,9 +52,14 @@ for (const [name, component] of Object.entries(ElementPlusIcons)) {
 
 // 页面说明：默认两行、可展开（见 components/PlmPageDesc.vue）。全局注册，各页直接写 <PlmPageDesc>
 app.component('PlmPageDesc', PlmPageDesc)
+// 空状态全站一个样子（全局注册，避免某页忘了 import 就静默渲染成空白）
+app.component('EmptyState', EmptyState)
 
 app.use(createPinia())
 app.use(router)
 app.use(ElementPlus, { locale: zhCn })
+// 必须在 use(ElementPlus) 之后：页面里的 <el-empty> 统一换成本项目的空状态
+delete app._context.components.ElEmpty // 先摘掉 Element Plus 注册的那个，否则开发模式会报重复注册
+app.component('ElEmpty', ElEmptyCompat)
 
 app.mount('#app')

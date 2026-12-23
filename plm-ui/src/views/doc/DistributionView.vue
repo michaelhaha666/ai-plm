@@ -294,7 +294,7 @@ onMounted(async () => {
     <el-descriptions :column="3" border size="small" class="mb12">
       <el-descriptions-item label="发放单">{{ rows.length }}</el-descriptions-item>
       <el-descriptions-item label="副本总数">{{ stats.t }}</el-descriptions-item>
-      <el-descriptions-item label="★ 待签收">{{ stats.p }}</el-descriptions-item>
+      <el-descriptions-item label="待签收">{{ stats.p }}</el-descriptions-item>
     </el-descriptions>
 
     <el-card v-if="pending.length" shadow="never" class="mb12">
@@ -450,7 +450,7 @@ onMounted(async () => {
                        :label="`${d.docNumber} ${d.name}`" :value="String(d.id)" />
           </el-select>
         </el-form-item>
-        <el-form-item label="★ 发哪一版">
+        <el-form-item label="发哪一版">
           <el-select v-model="form.docRevisionId" placeholder="先选文档" style="width: 100%">
             <el-option v-for="r in revisions" :key="String(r.id)"
                        :label="`${r.revision}${r.latest ? '（最新）' : ''} · ${r.stateCode || '—'}${r.securityLevelCode ? ' · ' + r.securityLevelCode : ''}`"
@@ -517,8 +517,8 @@ onMounted(async () => {
 .page { padding: 16px; }
 .page__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .head-ops { display: flex; gap: 8px; }
-.muted { color: #909399; font-size: 12px; }
+.muted { color: var(--plm-text-3); font-size: 12px; }
 .mb12 { margin-bottom: 12px; }
 .ml10 { margin-left: 10px; }
-.toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
 </style>

@@ -165,11 +165,11 @@ onMounted(() => {
   <div class="plm-page" data-test="std-op-view">
     <div class="plm-page-head">
       <div>
-        <h1>标准工序库</h1>
-        <p class="plm-dim">
+        <h2 class="plm-page-title">标准工序库</h2>
+        <PlmPageDesc>
           跨产品复用的工序模板（工时 / 类型 / 标记）。在工艺路线详情页「从标准工序库插入」，
           插入为<b>值拷贝</b> —— 模板后续修改不影响已建路线。
-        </p>
+        </PlmPageDesc>
       </div>
       <el-button type="primary" @click="openCreate">新建标准工序</el-button>
     </div>

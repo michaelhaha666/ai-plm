@@ -200,7 +200,7 @@ async function remove(e) {
       <el-button size="small" :loading="loading" @click="load">刷新</el-button>
       <div class="plm-toolbar-sep" />
       <span class="plm-dim">
-        未填的维度表示"无从判断"—— 匹配时**不会**因此隐藏这一行（三态语义）
+        未填的维度表示"无从判断"—— 匹配时<b>不会</b>因此隐藏这一行（三态语义）
       </span>
     </div>
 
@@ -300,7 +300,7 @@ async function remove(e) {
         <el-form-item label="排除生效">
           <el-switch v-model="form.isExclusion" />
           <span class="plm-dim" style="margin-left: 10px">
-            打开后语义反转为"该区间内**失效**"，用于"先按 A 做、这段时间不要 A"
+            打开后语义反转为"该区间内<b>失效</b>"，用于"先按 A 做、这段时间不要 A"
           </span>
         </el-form-item>
 

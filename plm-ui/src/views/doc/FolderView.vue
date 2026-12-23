@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { docApi } from '@/api'
 import { toastError } from '@/api/request'
+import PageHeader from '@/components/PageHeader.vue'
 
 /**
  * 文档目录维护（P1.5+）。
@@ -220,14 +221,9 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="page">
+  <div class="plm-page">
+    <PageHeader title="文件夹与归档" :subtitle="`共 ${total} 个目录，${totalDocs} 份文档已归档`" />
     <el-card shadow="never">
-      <template #header>
-        <div class="card-head">
-          <h2 class="plm-page-title">文件夹与归档</h2>
-          <span class="muted">共 {{ total }} 个目录 · {{ totalDocs }} 份文档已归档</span>
-        </div>
-      </template>
 
       <div class="split">
         <div class="left">
@@ -330,20 +326,18 @@ onMounted(load)
 </template>
 
 <style scoped>
-.page { padding: 16px; }
-.card-head { display: flex; align-items: center; gap: 12px; font-weight: 600; }
-.muted { color: #909399; font-size: 12px; font-weight: normal; }
-.toolbar { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.muted { color: var(--plm-text-3); font-size: 12px; font-weight: normal; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .split { display: grid; grid-template-columns: 380px 1fr; gap: 16px; align-items: start; }
-.left { border-right: 1px solid #ebeef5; padding-right: 12px; min-height: 320px; }
+.left { border-right: 1px solid var(--plm-border); padding-right: 12px; min-height: 320px; }
 .right { min-height: 320px; }
 .node { display: flex; align-items: center; gap: 6px; }
 .nm { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag { transform: scale(0.85); }
 .cnt {
   font-size: 11px;
-  color: #909399;
-  background: #f4f4f5;
+  color: var(--plm-text-3);
+  background: var(--plm-neutral-bg);
   border-radius: 8px;
   padding: 0 6px;
 }

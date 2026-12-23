@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { changeApi, metaApi, sysApi } from '@/api'
 import { toastError } from '@/api/request'
 import { fmtTime } from '@/utils/labels'
+import PageHeader from '@/components/PageHeader.vue'
 
 /**
  * 变更执行日志（UC-CHG-04 AC-5）—— 这张单"走到今天"的完整档案。
@@ -246,16 +247,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="page">
+  <div class="plm-page">
+    <PageHeader title="变更执行日志" subtitle="每一步是谁点的、前后状态是什么，都能在这里查到" />
     <el-card shadow="never">
-      <template #header>
-        <div class="card-head">
-          <h2 class="plm-page-title">变更执行日志</h2>
-          <span class="muted">
-            每一步是谁点的、前后状态是什么 —— 变更可追溯的最后一环
-          </span>
-        </div>
-      </template>
 
       <el-tabs v-model="tab">
         <!-- ============ 按单看 ============ -->
@@ -433,25 +427,23 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.page { padding: 16px; }
-.card-head { display: flex; align-items: center; gap: 12px; font-weight: 600; }
-.toolbar { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
 .toolbar.wrap { flex-wrap: wrap; }
-.muted { color: #909399; font-size: 12px; font-weight: normal; }
+.muted { color: var(--plm-text-3); font-size: 12px; font-weight: normal; }
 .tl { padding-left: 4px; }
 .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .op { font-weight: 600; }
 .gap-tag {
   font-size: 12px;
-  color: #b88230;
-  background: #fdf6ec;
+  color: var(--plm-warning);
+  background: var(--plm-warning-bg);
   border-radius: 3px;
   padding: 0 6px;
 }
 .detail { margin-top: 6px; }
 .hi { display: flex; gap: 8px; font-size: 13px; margin-bottom: 2px; }
 .kv { display: flex; gap: 8px; font-size: 12px; line-height: 20px; }
-.k { color: #909399; min-width: 96px; flex: none; }
+.k { color: var(--plm-text-3); min-width: 96px; flex: none; }
 .v { word-break: break-all; }
 .expand { padding: 6px 12px; }
 .pager { display: flex; align-items: center; gap: 12px; margin-top: 12px; }

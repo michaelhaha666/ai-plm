@@ -185,7 +185,7 @@ const hint = computed(() => {
   color: var(--plm-text-1);
 }
 .plm-dyn-req {
-  color: #e5484d;
+  color: var(--plm-danger);
   font-weight: 600;
   line-height: 1;
 }
@@ -208,10 +208,10 @@ const hint = computed(() => {
 .plm-dyn-err {
   font-size: 11.5px;
   line-height: 1.5;
-  color: #e5484d;
+  color: var(--plm-danger);
 }
 .plm-dyn--error :deep(.el-select__wrapper),
 .plm-dyn--error :deep(.el-input__wrapper) {
-  box-shadow: 0 0 0 1px #e5484d inset;
+  box-shadow: 0 0 0 1px var(--plm-danger) inset;
 }
 </style>

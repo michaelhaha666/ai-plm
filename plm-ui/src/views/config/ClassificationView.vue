@@ -228,7 +228,7 @@ onMounted(load)
           <el-table-column prop="count" label="件数" width="80" />
           <el-table-column label="例子"><template #default="{ row }">{{ (row.examples || []).join('、') }}</template></el-table-column>
         </el-table>
-        <div v-if="(treeRes.blockedTerms || []).length" style="color: #f56c6c; font-size: 12px; margin-top: 6px">已拦截 AI 编造的核心词：{{ treeRes.blockedTerms.join('、') }}</div>
+        <div v-if="(treeRes.blockedTerms || []).length" style="color: var(--plm-danger); font-size: 12px; margin-top: 6px">已拦截 AI 编造的核心词：{{ treeRes.blockedTerms.join('、') }}</div>
       </template>
     </el-dialog>
 
@@ -346,10 +346,10 @@ onMounted(load)
 <style scoped>
 .page { padding: 16px; }
 .page__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.muted { color: #909399; font-size: 12px; }
+.muted { color: var(--plm-text-3); font-size: 12px; }
 .mb12 { margin-bottom: 12px; }
 .ml6 { margin-left: 6px; }
-.toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
 .cols { display: flex; gap: 12px; align-items: flex-start; }
 .col-tree { flex: 1 1 46%; min-width: 380px; }
 .col-right { flex: 1 1 54%; min-width: 380px; }

@@ -1136,28 +1136,28 @@ onMounted(() => {
 <style scoped>
 .page { padding: 16px; }
 .card-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
-.toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .pager { margin-top: 12px; }
 .sec { margin: 18px 0 8px; display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .warn { margin-top: 12px; }
 .issues { margin: 0; padding-left: 18px; font-size: 13px; }
 .issues li { margin-bottom: 3px; }
-.muted { color: #909399; font-size: 12px; }
+.muted { color: var(--plm-text-3); font-size: 12px; }
 .detail { margin-top: 2px; word-break: break-all; }
 .gap { margin-right: 4px; margin-bottom: 4px; }
-.action-bar { margin-top: 18px; border-top: 1px solid #ebeef5; padding-top: 12px; }
+.action-bar { margin-top: 18px; border-top: 1px solid var(--plm-border); padding-top: 12px; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
 .seed { display: flex; gap: 8px; }
 .seed-list { margin: 6px 0; }
 .cand { margin-top: 10px; }
-.exec-bar { margin-top: 14px; border: 1px dashed #dcdfe6; border-radius: 4px; padding: 10px 12px; }
+.exec-bar { margin-top: 14px; border: 1px dashed var(--plm-border-strong); border-radius: 4px; padding: 10px 12px; }
 .exec-bar .btns { margin-top: 8px; }
-.newcode { color: #e6a23c; }
-.ai-box { margin-top: 12px; border: 1px solid #d9ecff; background: #f4f9ff; border-radius: 4px; padding: 10px 12px; }
+.newcode { color: var(--plm-warning); }
+.ai-box { margin-top: 12px; border: 1px solid color-mix(in srgb, var(--plm-ai) 24%, transparent); background: var(--plm-ai-bg); border-radius: 4px; padding: 10px 12px; }
 .ai-head { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .ai-text { white-space: pre-wrap; font-size: 13px; line-height: 1.7; }
-.bad { color: #f56c6c; font-size: 12px; }
-.emg { margin-top: 12px; border: 1px solid #fbc4c4; background: #fef0f0; border-radius: 4px; padding: 10px 12px; }
+.bad { color: var(--plm-danger); font-size: 12px; }
+.emg { margin-top: 12px; border: 1px solid color-mix(in srgb, var(--plm-danger) 35%, transparent); background: var(--plm-danger-bg); border-radius: 4px; padding: 10px 12px; }
 .emg-head { display: flex; gap: 6px; margin-bottom: 6px; }
 .emg-row { font-size: 13px; margin: 3px 0; }
 .emg-row .muted { display: inline-block; width: 96px; }

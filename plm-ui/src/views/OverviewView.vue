@@ -1,27 +1,23 @@
 <script setup>
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { partApi, metaApi } from '@/api'
+import { bomApi, changeApi, docApi, partApi, metaApi } from '@/api'
 import { toastError } from '@/api/request'
 import { useAuthStore } from '@/stores/auth'
-import { APP_NAME, APP_VERSION, APP_TAGLINE } from '@/brand'
+import { APP_NAME, APP_VERSION } from '@/brand'
+import PageHeader from '@/components/PageHeader.vue'
 import { MODULE_GROUPS, MODULE_STATUS, statusCounts } from '@/modules/registry'
 import { usePlatformData } from '@/modules/platformData'
 import AiBriefingCard from '@/views/ai/AiBriefingCard.vue'
 
 /**
- * 概览 —— 整个产品的驾驶舱。
+ * 概览 —— 进系统的第一屏。按"人进来要回答的问题"排先后：
+ *  ① 今天有什么要我处理（AI 简报 + 待办计数）；
+ *  ② 库里现在有多少东西，点数字直接进列表；
+ *  ③ 这个系统有哪些功能（产品地图，状态取自注册表，与侧栏同源）；
+ *  ④ 系统本身是否正常（探针 / 能力 / 数据规模）—— 运维才看，默认收起，有异常时自动展开。
  *
- * 它同时承担三件事，缺一件就只是"欢迎页"：
- *  ① **产品地图**：AI_PLM 一共 11 组 / 60 个模块，各自到哪一步（可用/部分/已规划/预留）。
- *     这是回答"这个系统到底有哪些功能"的唯一入口 —— 靠翻文档不行，
- *     文档一定会过期；而这里的状态取自注册表，与侧栏同源。
- *  ② **环境探针**：进程活着、数据库连得上、参考数据齐全。运维换机器部署完，
- *     打开首页就知道成没成，不必翻日志。
- *  ③ **能力总览**：登记 / GA / BETA / RESERVED / 实际生效 —— 取自 sys_capability。
- *
- * ★ 一定要把「预留」与「已规划」分开显示。把 RESERVED 混进"待做"里，
- *   会让人以为进度比实际靠前；反过来把 PLANNED 说成"已预留"，又显得没在做事。
+ * ★ 「预留」与「已规划」分开显示：混在一起会让人误判进度。
  */
 const router = useRouter()
 const auth = useAuthStore()
@@ -39,8 +35,8 @@ const loading = ref(false)
 const counts = computed(() => statusCounts())
 
 const groupMap = computed(() =>
-  MODULE_GROUPS.map((g) => {
-    const vis = g.modules.filter((m) => !m.hidden)
+  MODULE_GROUPS.filter((g) => !g.modules.some((m) => m.path === 'overview')).map((g) => {
+    const vis = g.modules.filter((m) => !m.hidden && (!m.perm || auth.has(m.perm)))
     const ready = vis.filter((m) => m.status === 'READY').length
     return {
       key: g.key,
@@ -59,13 +55,6 @@ function chipTitle(m) {
   const hint = (MODULE_STATUS[m.status] || {}).hint || ''
   if (!m.ai?.length) return hint
   return hint + '\nAI：' + m.ai.map((a) => `${a.name}（${a.level}）`).join('、')
-}
-
-const CHIP_CLASS = {
-  READY: 'plm-ov-chip--ready',
-  PARTIAL: 'plm-ov-chip--partial',
-  PLANNED: 'plm-ov-chip--planned',
-  RESERVED: 'plm-ov-chip--reserved'
 }
 
 function go(m) {
@@ -168,7 +157,42 @@ function fmtRows(n) {
   return String(n)
 }
 
+// ---- 问候与规模 ------------------------------------------------------------
+const now = new Date()
+const hello = (() => {
+  const h = now.getHours()
+  return h < 5 ? '夜深了' : h < 11 ? '早上好' : h < 13 ? '中午好' : h < 18 ? '下午好' : '晚上好'
+})()
+const today = now.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })
+
+/** 四个主对象的总数。没权限的那一项显示"—"，不影响其余三项 */
+const totals = ref([
+  { key: 'part', label: '物料', to: '/parts', icon: 'Files', n: undefined },
+  { key: 'bom', label: 'BOM 结构', to: '/bom', icon: 'Share', n: undefined },
+  { key: 'doc', label: '图文档', to: '/doc', icon: 'Document', n: undefined },
+  { key: 'change', label: '变更单', to: '/change', icon: 'Promotion', n: undefined }
+])
+async function loadTotals() {
+  const one = { current: 1, size: 1 }
+  const rs = await Promise.allSettled([partApi.page(one), bomApi.pageStructures(one), docApi.page(one), changeApi.page(one)])
+  rs.forEach((r, i) => { totals.value[i].n = r.status === 'fulfilled' ? Number(r.value?.total ?? 0) : null })
+}
+
+const quick = computed(() => [
+  { label: '新建物料', icon: 'Plus', to: { path: '/parts', query: { create: '1' } }, perm: 'CREATE' },
+  { label: '从 Excel 导入 BOM', icon: 'Upload', to: '/bom/import', perm: 'CREATE' },
+  { label: '上传图纸', icon: 'DocumentAdd', to: '/doc', perm: 'CREATE' },
+  { label: '反查被引用', icon: 'Connection', to: '/bom/where-used' },
+  { label: '对比 BOM 差异', icon: 'Switch', to: '/bom/diff' }
+].filter((x) => !x.perm || auth.has(x.perm)))
+
+const sysOpen = ref(false)
+const worst = computed(() => ['fail', 'warn', 'pending', 'ok'].find((s) => probes.value.some((p) => p.status === s)))
+const sysText = computed(() => ({ ok: '全部正常', warn: '有一项需要留意', fail: '有服务异常', pending: '检测中' })[worst.value])
+watch(worst, (w) => { if (w === 'fail') sysOpen.value = true })
+
 onMounted(() => {
+  loadTotals()
   runProbes().catch(toastError)
   load()
 })
@@ -176,354 +200,148 @@ onMounted(() => {
 
 <template>
   <div class="plm-page">
-    <div class="plm-page-head">
-      <div>
-        <h2 class="plm-page-title">{{ APP_NAME }} <span class="plm-ov-ver">{{ APP_VERSION }}</span></h2>
-        <PlmPageDesc>
-          {{ APP_TAGLINE }} ｜ 欢迎，{{ auth.displayName }}。
-          下方是完整的产品地图与运行自检。
-        </PlmPageDesc>
+    <PageHeader :title="`${hello}，${auth.displayName || '欢迎'}`" :subtitle="today" />
+
+    <div class="ov-top">
+      <!-- AI 今日简报（能力关掉整张卡片不出现） -->
+      <div class="ov-left">
+        <AiBriefingCard class="ov-brief" />
+        <div class="ov-totals plm-card">
+          <router-link v-for="t in totals" :key="t.key" :to="t.to" class="ov-total">
+            <span class="ov-total-l"><el-icon :size="15"><component :is="t.icon" /></el-icon>{{ t.label }}</span>
+            <b>{{ t.n === undefined ? ' ' : t.n === null ? '—' : t.n.toLocaleString('zh-CN') }}</b>
+          </router-link>
+        </div>
       </div>
-      <el-button :loading="loading" @click="runProbes">
-        <el-icon style="margin-right: 4px"><Refresh /></el-icon>重新检测
-      </el-button>
+      <nav class="plm-card ov-quick" aria-label="常用操作">
+        <h3 class="plm-card-title">常用操作</h3>
+        <router-link v-for="a in quick" :key="a.label" :to="a.to">
+          <el-icon :size="16"><component :is="a.icon" /></el-icon><span>{{ a.label }}</span>
+          <el-icon :size="12" class="ov-arrow"><ArrowRight /></el-icon>
+        </router-link>
+      </nav>
     </div>
 
-    <!-- AI 今日简报（能力关掉整张卡片不出现） -->
-    <AiBriefingCard />
-
-    <!-- 环境探针 -->
-    <el-row :gutter="14" style="margin-bottom: 14px">
-      <el-col v-for="p in probes" :key="p.key" :span="8">
-        <div class="plm-card">
-          <div class="plm-card-body" style="padding: 16px 18px">
-            <div style="display: flex; align-items: center; justify-content: space-between">
-              <span style="font-size: 13px; color: var(--plm-text-2)">{{ p.label }}</span>
-              <el-tag size="small" :type="probeType(p.status)" effect="light">
-                {{ probeText(p.status) }}
-              </el-tag>
-            </div>
-            <div class="plm-mono" style="margin-top: 8px; font-size: 12px; color: var(--plm-text-3)">
-              {{ p.detail || '—' }}
-            </div>
-          </div>
-        </div>
-      </el-col>
-    </el-row>
-
-    <!-- ① 产品地图 -->
-    <div class="plm-card" style="margin-bottom: 14px">
+    <!-- 产品地图 -->
+    <section class="plm-card">
       <div class="plm-card-head">
         <h3 class="plm-card-title">产品地图</h3>
-        <span class="plm-ov-legend">
-          <i class="plm-ov-dot" style="background: var(--plm-add)"></i>可用
-          <i class="plm-ov-dot" style="background: var(--plm-chg)"></i>部分可用
-          <i class="plm-ov-dot" style="background: #9aa2b2"></i>已规划
-          <i class="plm-ov-dot" style="background: #cfd4de"></i>有意预留
-        </span>
-      </div>
-      <div class="plm-card-body">
-        <div class="plm-ov-summary">
-          <div class="plm-ov-sitem">
-            <div class="plm-ov-snum">{{ counts.READY }}</div>
-            <div class="plm-ov-slbl">可用</div>
-          </div>
-          <div class="plm-ov-sitem">
-            <div class="plm-ov-snum" style="color: var(--plm-chg)">{{ counts.PARTIAL }}</div>
-            <div class="plm-ov-slbl">部分可用</div>
-          </div>
-          <div class="plm-ov-sitem">
-            <div class="plm-ov-snum" style="color: #6b7482">{{ counts.PLANNED }}</div>
-            <div class="plm-ov-slbl">已规划</div>
-          </div>
-          <div class="plm-ov-sitem">
-            <div class="plm-ov-snum" style="color: var(--plm-text-3)">{{ counts.RESERVED }}</div>
-            <div class="plm-ov-slbl">有意预留</div>
-          </div>
-        </div>
-
-        <div class="plm-ov-groups">
-          <div v-for="g in groupMap" :key="g.key" class="plm-ov-group">
-            <div class="plm-ov-ghead">
-              <el-icon :size="14"><component :is="g.icon" /></el-icon>
-              <span class="plm-ov-gname">{{ g.name }}</span>
-              <span class="plm-ov-gnum">{{ g.ready }}/{{ g.total }}</span>
-            </div>
-            <div class="plm-ov-bar">
-              <div class="plm-ov-barfill" :style="{ width: g.pct + '%' }"></div>
-            </div>
-            <div class="plm-ov-chips">
-              <span
-                v-for="m in g.items"
-                :key="m.key"
-                class="plm-ov-chip"
-                :class="CHIP_CLASS[m.status]"
-                :title="chipTitle(m)"
-                @click="go(m)"
-              >
-                {{ m.title }}<sup v-if="m.ai?.length" class="plm-ov-ai" data-test="ov-ai-badge">AI</sup>
-              </span>
-            </div>
-          </div>
+        <div class="ov-legend">
+          <span class="plm-ov-sitem"><b>{{ counts.READY }}</b> 可用</span>
+          <span class="plm-ov-sitem"><b>{{ counts.PARTIAL }}</b> 部分可用</span>
+          <span class="plm-ov-sitem"><b>{{ counts.PLANNED }}</b> 已规划</span>
+          <span class="plm-ov-sitem ov-dim"><b>{{ counts.RESERVED }}</b> 有意预留</span>
         </div>
       </div>
-    </div>
-
-    <!-- ② 能力开关总览 + ③ 数据规模 -->
-    <el-row :gutter="14">
-      <el-col :span="14">
-        <div class="plm-card" style="margin-bottom: 14px">
-          <div class="plm-card-head">
-            <h3 class="plm-card-title">能力开关总览</h3>
-            <el-button link type="primary" size="small" @click="router.push('/system/capabilities')">
-              去管理 →
-            </el-button>
-          </div>
-          <div class="plm-card-body">
-            <div v-if="overview" class="plm-ov-srow">
-              <span>登记 <b>{{ overview.registeredCount }}</b></span>
-              <span>已实现 <b class="plm-mf-on">{{ overview.gaCount }}</b></span>
-              <span>待打磨 <b style="color: var(--plm-chg)">{{ overview.betaCount }}</b></span>
-              <span>预留 <b class="plm-ov-dim">{{ overview.reservedCount }}</b></span>
-              <span>本租户生效 <b>{{ overview.effectiveCount }}</b></span>
-            </div>
-            <el-table v-loading="loading" :data="capCats" size="small" style="margin-top: 10px">
-              <el-table-column label="类别" width="130">
-                <template #default="{ row }">
-                  {{ CATEGORY_LABEL[row.key] || row.key }}
-                </template>
-              </el-table-column>
-              <el-table-column prop="total" label="登记" width="70" align="right" />
-              <el-table-column prop="enabled" label="已启用" width="80" align="right" />
-              <el-table-column prop="effective" label="实际生效" width="90" align="right" />
-            </el-table>
-            <p v-if="!capabilities.length" class="plm-ov-dim" style="font-size: 12px">
-              未取到能力清单（接口不可用或未登录）。
-            </p>
-          </div>
+      <div class="plm-ov-groups">
+        <div v-for="g in groupMap" :key="g.key" class="plm-ov-group">
+          <h4><el-icon :size="15"><component :is="g.icon" /></el-icon>{{ g.name }}</h4>
+          <ul>
+            <li v-for="m in g.items" :key="m.key">
+              <button type="button" class="plm-ov-chip" :class="'is-' + m.status.toLowerCase()" :title="chipTitle(m)" @click="go(m)">
+                {{ m.title }}<span v-if="m.ai?.length" class="ov-ai" data-test="ov-ai-badge">AI</span>
+              </button>
+            </li>
+          </ul>
         </div>
-      </el-col>
+      </div>
+    </section>
 
-      <el-col :span="10">
-        <div class="plm-card" style="margin-bottom: 14px">
-          <div class="plm-card-head">
-            <h3 class="plm-card-title">数据规模</h3>
-            <span class="plm-ov-dim" style="font-size: 12px">
-              共 {{ tableTotal }} 张业务表 · 行数为估算
-            </span>
+    <!-- 系统状态 -->
+    <section class="plm-card ov-sys">
+      <button type="button" class="ov-syshead" :aria-expanded="sysOpen" @click="sysOpen = !sysOpen">
+        <el-icon :size="12" class="ov-caret" :class="{ on: sysOpen }"><ArrowRight /></el-icon>
+        <span class="plm-card-title">系统状态</span>
+        <el-tag size="small" :type="probeType(worst)" effect="light">{{ sysText }}</el-tag>
+        <span class="ov-dim">{{ APP_NAME }} {{ APP_VERSION }}</span>
+      </button>
+      <div v-if="sysOpen" class="ov-sysbody">
+        <div>
+          <div class="ov-h">
+            <h4>运行自检</h4>
+            <el-button link type="primary" size="small" :loading="loading" @click="runProbes">重新检测</el-button>
           </div>
-          <div class="plm-card-body">
-            <div class="plm-stat-grid">
-              <div class="plm-stat">
-                <div class="plm-stat-num plm-mono">{{ stats.parts }}</div>
-                <div class="plm-stat-label">物料</div>
-              </div>
-              <div class="plm-stat">
-                <div class="plm-stat-num plm-mono">{{ stats.types }}</div>
-                <div class="plm-stat-label">软类型</div>
-              </div>
-              <div class="plm-stat">
-                <div class="plm-stat-num plm-mono">{{ stats.ibas }}</div>
-                <div class="plm-stat-label">属性定义</div>
-              </div>
-              <div class="plm-stat">
-                <div class="plm-stat-num plm-mono">{{ stats.units }}</div>
-                <div class="plm-stat-label">计量单位</div>
-              </div>
+          <dl class="ov-kv">
+            <div v-for="p in probes" :key="p.key">
+              <dt>{{ p.label }}</dt>
+              <dd><el-tag size="small" :type="probeType(p.status)" effect="light">{{ probeText(p.status) }}</el-tag> <span class="ov-dim">{{ p.detail }}</span></dd>
             </div>
-            <div class="plm-ov-trow" v-for="t in keyTableRows" :key="t.name">
-              <span class="plm-mono">{{ t.name }}</span>
-              <span class="plm-ov-dim">≈ {{ fmtRows(t.rows) }}</span>
-            </div>
-          </div>
+          </dl>
         </div>
-
-        <div class="plm-card">
-          <div class="plm-card-head"><h3 class="plm-card-title">当前账号权限</h3></div>
-          <div class="plm-card-body">
-            <div class="plm-ov-perm">
-              <span v-for="p in auth.permissions" :key="p" class="plm-ov-pchip">{{ p }}</span>
-              <span v-if="!auth.permissions.length" class="plm-ov-dim">（无）</span>
-            </div>
-            <p class="plm-ov-dim" style="font-size: 12px; margin: 8px 0 0; line-height: 1.7">
-              按钮显隐依据后端下发的权限名列表，不是前端自己的位运算 ——
-              判定位序只有后端一处，避免两边漂移。
-            </p>
+        <div>
+          <div class="ov-h">
+            <h4>能力开关</h4>
+            <el-button link type="primary" size="small" @click="router.push('/system/capabilities')">去管理</el-button>
           </div>
+          <dl v-if="overview" class="ov-kv">
+            <div><dt>登记 / 生效</dt><dd>{{ overview.registeredCount }} / {{ overview.effectiveCount }}</dd></div>
+            <div v-for="c in capCats" :key="c.key"><dt>{{ CATEGORY_LABEL[c.key] || c.key }}</dt><dd>{{ c.effective }} / {{ c.total }} 生效</dd></div>
+          </dl>
+          <p v-else-if="!capabilities.length" class="ov-dim">未取到能力清单。</p>
         </div>
-      </el-col>
-    </el-row>
+        <div>
+          <div class="ov-h"><h4>数据规模</h4><span class="ov-dim">{{ tableTotal }} 张业务表，行数为估算</span></div>
+          <dl class="ov-kv">
+            <div v-for="t in keyTableRows" :key="t.name"><dt class="plm-mono">{{ t.name }}</dt><dd>{{ fmtRows(t.rows) }}</dd></div>
+          </dl>
+        </div>
+        <div>
+          <div class="ov-h"><h4>我的权限</h4></div>
+          <div class="ov-perm"><el-tag v-for="p in auth.permissions" :key="p" size="small" effect="plain">{{ p }}</el-tag><span v-if="!auth.permissions.length" class="ov-dim">无</span></div>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
-.plm-ov-ver {
-  font-size: 12px;
-  color: var(--plm-text-3);
-  font-weight: 400;
-  margin-left: 6px;
-}
-.plm-ov-legend {
-  font-size: 12px;
-  color: var(--plm-text-3);
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.plm-ov-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  margin-left: 8px;
-}
-.plm-ov-summary {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.plm-ov-sitem {
-  border-left: 3px solid var(--plm-border);
-  padding-left: 10px;
-}
-.plm-ov-snum {
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--plm-add);
-  font-variant-numeric: tabular-nums;
-}
-.plm-ov-slbl {
-  font-size: 12px;
-  color: var(--plm-text-3);
-}
-.plm-ov-groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 16px 22px;
-}
-.plm-ov-ghead {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--plm-text-1);
-}
-.plm-ov-gname {
-  flex: 1;
-  min-width: 0;
-}
-.plm-ov-gnum {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--plm-text-3);
-  font-variant-numeric: tabular-nums;
-}
-.plm-ov-bar {
-  height: 3px;
-  background: var(--plm-border);
-  border-radius: 2px;
-  margin: 6px 0 8px;
-  overflow: hidden;
-}
-.plm-ov-barfill {
-  height: 100%;
-  background: var(--plm-add);
-  border-radius: 2px;
-  transition: width 0.3s;
-}
-.plm-ov-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.plm-ov-chip {
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  cursor: pointer;
-  border: 1px solid transparent;
-  transition: filter 0.12s;
-  white-space: nowrap;
-}
-.plm-ov-chip:hover {
-  filter: brightness(0.96);
-}
-.plm-ov-chip--ready {
-  background: var(--plm-add-bg);
-  color: var(--plm-add);
-  border-color: #cdebd8;
-}
-.plm-ov-chip--partial {
-  background: var(--plm-chg-bg);
-  color: var(--plm-chg);
-  border-color: #f0e0bd;
-}
-.plm-ov-chip--planned {
-  background: #f2f4f8;
-  color: var(--plm-text-2);
-  border-color: var(--plm-border);
-}
-.plm-ov-chip--reserved {
-  background: #fafbfc;
-  color: var(--plm-text-3);
-  border-color: #e9ecf1;
-}
-.plm-ov-srow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  font-size: 13px;
-  color: var(--plm-text-2);
-}
-.plm-ov-trow {
-  display: flex;
-  justify-content: space-between;
-  padding: 5px 0;
-  border-bottom: 1px dashed var(--plm-border);
-  font-size: 12px;
-}
-.plm-ov-trow:last-child {
-  border-bottom: 0;
-}
-.plm-ov-dim {
-  color: var(--plm-text-3);
-}
-.plm-ov-perm {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.plm-ov-pchip {
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--plm-primary-soft);
-  color: var(--plm-primary);
-  font-size: 12px;
-}
-.plm-stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
-  gap: 14px;
-  margin-bottom: 12px;
-}
-.plm-stat-num {
-  font-size: 22px;
-  font-weight: 600;
-  color: var(--plm-text-1);
-  letter-spacing: -0.02em;
-}
-.plm-stat-label {
-  margin-top: 2px;
-  font-size: 12px;
-  color: var(--plm-text-3);
-}
-.plm-ov-ai {
-  margin-left: 2px;
-  font-size: 9px;
-  font-weight: 600;
-  color: var(--el-color-primary);
-}
+.ov-top { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; margin-bottom: 16px; }
+.ov-left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ov-brief { flex: 1; }
+.ov-top :deep(.ov-brief) { margin: 0 !important; }
+.ov-quick { padding: 14px 8px 8px; display: flex; flex-direction: column; }
+.ov-quick .plm-card-title { padding: 0 10px 8px; }
+.ov-quick a { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 6px; color: var(--plm-text-1); text-decoration: none; }
+.ov-quick a .el-icon { color: var(--plm-text-3); }
+.ov-quick a:hover { background: var(--plm-bg-hover); }
+.ov-quick a:hover .el-icon { color: var(--plm-primary); }
+.ov-arrow { margin-left: auto; opacity: 0; }
+.ov-quick a:hover .ov-arrow { opacity: 1; }
+
+.ov-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ov-total { display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; color: inherit; text-decoration: none; transition: background .12s; }
+.ov-total + .ov-total { border-left: 1px solid var(--plm-border); }
+.ov-total:hover { background: var(--plm-bg-hover); }
+.ov-total-l { display: flex; align-items: center; gap: 6px; color: var(--plm-text-3); }
+.ov-total b { font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; min-height: 34px; }
+
+.ov-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; color: var(--plm-text-3); }
+.ov-legend b { color: var(--plm-text-1); font-variant-numeric: tabular-nums; }
+.plm-ov-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 26px 28px; padding: 20px 20px 24px; }
+.plm-ov-group h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--plm-border); font-size: 14px; font-weight: 600; }
+.plm-ov-group h4 .el-icon { color: var(--plm-primary); }
+.plm-ov-group ul { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 12px; }
+.plm-ov-group li { break-inside: avoid; }
+.plm-ov-chip { max-width: 100%; padding: 4px 0; border: 0; background: none; font: inherit; line-height: 1.5; text-align: left; color: var(--plm-text-2); cursor: pointer; }
+.plm-ov-chip:hover { color: var(--plm-primary); text-decoration: underline; text-underline-offset: 3px; }
+.plm-ov-chip.is-reserved, .plm-ov-chip.is-planned { color: var(--plm-text-4); }
+.ov-ai { margin-left: 5px; font-size: 10px; font-weight: 600; color: var(--plm-ai); }
+
+.ov-sys { margin-top: 16px; }
+.ov-syshead { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 18px; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.ov-syshead > .ov-dim { margin-left: auto; }
+.ov-caret { color: var(--plm-text-3); transition: transform .15s; }
+.ov-caret.on { transform: rotate(90deg); }
+.ov-sysbody { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px 32px; padding: 6px 20px 22px 40px; }
+.ov-h { display: flex; align-items: center; justify-content: space-between; min-height: 24px; margin-bottom: 4px; }
+.ov-h h4 { margin: 0; font-size: 13px; font-weight: 600; }
+.ov-kv { margin: 0; }
+.ov-kv > div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--plm-border); }
+.ov-kv > div:last-child { border: 0; }
+.ov-kv dt { color: var(--plm-text-3); flex: none; }
+.ov-kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.ov-perm { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 6px; }
+.ov-dim { color: var(--plm-text-3); font-size: 12px; }
+@media (max-width: 1100px) { .ov-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .ov-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ov-total:nth-child(3) { border-left: 0; } .ov-total:nth-child(n+3) { border-top: 1px solid var(--plm-border); } .ov-sysbody { padding-left: 20px; } }
 </style>

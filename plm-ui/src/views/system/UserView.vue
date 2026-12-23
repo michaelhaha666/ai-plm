@@ -223,28 +223,28 @@ onMounted(async () => {
           <el-button type="primary" @click="openCreate">新建用户</el-button>
         </div>
         <el-table :data="rows" v-loading="loading" size="small" border stripe>
-          <el-table-column label="用户名" width="140">
+          <el-table-column label="用户名" width="120">
             <template #default="{ row }"><span class="plm-mono">{{ row.username }}</span></template>
           </el-table-column>
-          <el-table-column label="姓名" prop="displayName" width="130" />
-          <el-table-column label="组织" prop="orgName" width="140" />
-          <el-table-column label="角色" min-width="180">
+          <el-table-column label="姓名" prop="displayName" width="104" />
+          <el-table-column label="组织" prop="orgName" width="110" show-overflow-tooltip />
+          <el-table-column label="角色" min-width="140">
             <template #default="{ row }">
               <el-tag v-for="r in row.roles" :key="r.id" size="small" style="margin-right: 4px">{{ r.name }}</el-tag>
               <span v-if="!row.roles?.length" class="plm-dim">（无角色 = 无任何权限）</span>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="90">
+          <el-table-column label="状态" width="78">
             <template #default="{ row }">
               <el-tag v-if="row.locked" type="danger" size="small">已锁定</el-tag>
               <el-tag v-else-if="!row.enabled" type="info" size="small">已停用</el-tag>
               <el-tag v-else type="success" size="small">正常</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="创建时间" width="160">
+          <el-table-column label="创建时间" width="150">
             <template #default="{ row }">{{ fmtTime(row.createdAt) }}</template>
           </el-table-column>
-          <el-table-column label="" width="230" fixed="right">
+          <el-table-column label="操作" width="214" fixed="right">
             <template #default="{ row }">
               <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
               <el-button link size="small" @click="resetPwd(row)">重置口令</el-button>
@@ -305,7 +305,7 @@ onMounted(async () => {
           <el-tag size="small">{{ p.roleName }}</el-tag> <span class="plm-dim">{{ p.reason }}</span>
         </div>
         <AiDraftPreview v-if="roleRes.draft" :draft="roleRes.draft" show-link style="margin-top: 8px" />
-        <div v-if="(roleRes.blocked || []).length" style="color: #f56c6c; font-size: 12px; margin-top: 4px">已拦截不存在或不允许的角色：{{ roleRes.blocked.join('、') }}</div>
+        <div v-if="(roleRes.blocked || []).length" style="color: var(--plm-danger); font-size: 12px; margin-top: 4px">已拦截不存在或不允许的角色：{{ roleRes.blocked.join('、') }}</div>
       </template>
     </el-dialog>
   </div>

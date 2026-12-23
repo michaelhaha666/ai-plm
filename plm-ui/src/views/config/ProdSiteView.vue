@@ -157,10 +157,10 @@ async function doRemove(row) {
   <div class="plm-page" data-test="prod-site-view">
     <div class="plm-page-head">
       <div>
-        <h1>站点与产线</h1>
-        <p class="plm-dim">
+        <h2 class="plm-page-title">站点与产线</h2>
+        <PlmPageDesc>
           多站点 MBOM 变体的两个维度。变体身份 = 父件版本 × 视图 × 站点 × 产线，由数据库唯一键保证。
-        </p>
+        </PlmPageDesc>
       </div>
       <div class="plm-flex">
         <el-checkbox v-model="onlyEnabled" @change="load">只看启用</el-checkbox>

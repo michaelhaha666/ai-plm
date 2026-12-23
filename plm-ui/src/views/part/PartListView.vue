@@ -180,6 +180,11 @@ onMounted(async () => {
   if (route.query.keyword) query.value.keyword = String(route.query.keyword)
   await Promise.all([loadTypes(), loadIbas()])
   await load()
+  // 概览页「新建物料」带 create=1 过来：直接打开表单，并把参数去掉，刷新时不会再弹
+  if (route.query.create && auth.has('CREATE')) {
+    createVisible.value = true
+    router.replace({ query: { ...route.query, create: undefined } })
+  }
 })
 </script>
 

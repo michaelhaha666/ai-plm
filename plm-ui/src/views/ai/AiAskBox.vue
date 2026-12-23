@@ -56,7 +56,7 @@ async function ask() {
         <AiCitedText :text="res.answer" :citations="res.citations || []" />
         <div class="plm-dim" style="font-size: 12px; margin-top: 4px">
           查了 {{ (res.steps || []).length }} 次：{{ (res.steps || []).map((s) => s.tool).join('、') || '—' }}
-          <span v-if="(res.blockedCodes || []).length" style="color: #f56c6c">；已拦截不在查询结果里的编码 {{ res.blockedCodes.join('、') }}</span>
+          <span v-if="(res.blockedCodes || []).length" style="color: var(--plm-danger)">；已拦截不在查询结果里的编码 {{ res.blockedCodes.join('、') }}</span>
         </div>
       </div>
     </template>
@@ -64,7 +64,7 @@ async function ask() {
 </template>
 
 <style scoped>
-.ask { border: 1px solid #d9ecff; background: #f4f9ff; border-radius: 4px; padding: 8px 10px; margin-bottom: 12px; }
+.ask { border: 1px solid color-mix(in srgb, var(--plm-ai) 24%, transparent); background: var(--plm-ai-bg); border-radius: 4px; padding: 8px 10px; margin-bottom: 12px; }
 .ask-row { display: flex; align-items: center; gap: 8px; }
 .ask-ans { margin-top: 8px; font-size: 13px; line-height: 1.7; }
 </style>

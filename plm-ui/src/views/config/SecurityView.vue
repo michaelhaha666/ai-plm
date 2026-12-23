@@ -117,7 +117,7 @@ onMounted(onLoad)
       <div>
         <h2 class="plm-page-title">密级与水印</h2>
         <PlmPageDesc>
-          密级由字典定义（rank 定高低），默认值由**访问策略**按文档分类推导；
+          密级由字典定义（rank 定高低），默认值由<b>访问策略</b>按文档分类推导；
           水印文案来自策略模板，在预览/打印时由后端叠在字节上。
         </PlmPageDesc>
       </div>
@@ -146,7 +146,7 @@ onMounted(onLoad)
         <el-descriptions-item label="当前密级">
           {{ current.levelName }}（rank {{ current.rank }}）
         </el-descriptions-item>
-        <el-descriptions-item label="★ 来源">
+        <el-descriptions-item label="来源">
           {{ SOURCE_TEXT[current.source] || current.source }}
         </el-descriptions-item>
         <el-descriptions-item label="我能读">
@@ -176,13 +176,13 @@ onMounted(onLoad)
           <el-option v-for="l in levels" :key="l.levelCode"
                      :label="`${l.name}（rank ${l.rank}）`" :value="l.levelCode" />
         </el-select>
-        <el-input v-model="reason" :placeholder="isDowngrade ? '★ 降密必须填理由' : '理由（升密可选）'"
+        <el-input v-model="reason" :placeholder="isDowngrade ? '降密必须填理由' : '理由（升密可选）'"
                   style="width: 320px" />
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </div>
       <el-alert v-if="isDowngrade" type="warning" :closable="false" class="mt8">
         <template #title>
-          这是一次**降密**。理由会记进日志 —— 没有理由，机密文档就能被悄无声息地降成公开。
+          这是一次<b>降密</b>。理由会记进日志 —— 没有理由，机密文档就能被悄无声息地降成公开。
         </template>
       </el-alert>
     </el-card>
@@ -232,8 +232,8 @@ onMounted(onLoad)
 <style scoped>
 .page { padding: 16px; }
 .page__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.muted { color: #909399; font-size: 12px; }
-.toolbar { display: flex; gap: 12px; align-items: center; margin: 12px 0; }
+.muted { color: var(--plm-text-3); font-size: 12px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
 .set-row { display: flex; gap: 10px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
 .mb12 { margin-bottom: 12px; }
 .mt8 { margin-top: 8px; }

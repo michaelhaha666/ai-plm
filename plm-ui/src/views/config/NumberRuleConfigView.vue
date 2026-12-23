@@ -375,7 +375,7 @@ onMounted(loadRules)
 
 <style scoped>
 .plm-nr-item { padding: 9px 12px; border-radius: var(--plm-radius-sm); cursor: pointer; transition: background 0.12s; }
-.plm-nr-item:hover { background: #f6f7f9; }
+.plm-nr-item:hover { background: var(--plm-bg-subtle); }
 .plm-nr-item--active { background: var(--plm-primary-soft); }
 .plm-nr-name { font-size: 13px; color: var(--plm-text-1); }
 .plm-nr-code { margin-top: 2px; font-size: 11.5px; color: var(--plm-text-3); }

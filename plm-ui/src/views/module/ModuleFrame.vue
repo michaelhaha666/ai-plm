@@ -17,12 +17,14 @@
  * 一旦库里的表不存在，页面直接标红 —— **框架页因此能自证**，
  * 而不是让读者相信一句"框架已具备"的自我声明。
  */
-import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { MODULE_STATUS } from '@/modules/registry'
 import { usePlatformData } from '@/modules/platformData'
+import PageHeader from '@/components/PageHeader.vue'
 
 const route = useRoute()
+const router = useRouter()
 const { load, capMap, tablesByNames, error, loading } = usePlatformData()
 
 /**
@@ -30,11 +32,22 @@ const { load, capMap, tablesByNames, error, loading } = usePlatformData()
  * 读者要自己在长页面里找"现在到底能不能用"。按问题分组后，
  * 默认页签就是答案（能力 + 库里的真实行数），其余各自一处。
  */
-const tab = ref('now')
 
 // 路由 meta 里挂的是注册表里的那条模块定义（见 router/index.js）
 const mod = computed(() => route.meta?.module || {})
+// 可用的模块先讲怎么用，其余先给现状证据；换模块时组件会复用，所以要跟着重置
+const tab = ref('now')
+watch(() => mod.value.key, () => { tab.value = mod.value.status === 'READY' ? 'about' : 'now' }, { immediate: true })
 const st = computed(() => MODULE_STATUS[mod.value.status] || MODULE_STATUS.PLANNED)
+
+/** 注册表的 summary 里用 **粗体** 和空行分段；这里拆成段落渲染，否则星号会原样露出来 */
+const paras = computed(() =>
+  (mod.value.summary || '（还没有填写说明）')
+    .replace(/★+ ?/g, '').replace(/（docs\/[^）]*）/g, '')
+    .split(/\n+/).filter(Boolean)
+    .map((p) => p.split(/\*\*/).map((s, i) => ({ s, b: i % 2 === 1 })).filter((x) => x.s))
+)
+const lead = computed(() => mod.value.lead || '')
 
 /** 该模块声明的表 + 库里的真实规模；库里查不到的标红 */
 const tableRows = computed(() =>
@@ -72,49 +85,19 @@ load()
 
 <template>
   <div class="plm-page">
-    <div class="plm-page-head">
-      <div>
-        <div class="plm-mf-crumb">
-          {{ mod.groupName }}
-          <span class="plm-mf-sep">/</span>
-          <span>{{ mod.title }}</span>
-        </div>
-        <h2 class="plm-page-title">
-          {{ mod.title }}
-          <el-tag :type="st.tag" size="small" effect="light" style="margin-left: 10px">
-            {{ st.label }}
-          </el-tag>
-          <span v-if="mod.phase" class="plm-mf-phase">{{ mod.phase }}</span>
-        </h2>
-      </div>
-    </div>
-
-    <!-- 状态横幅：把"为什么打不开"直接说清，而不是让人猜 -->
-    <el-alert
-      class="plm-mf-banner"
-      :type="mod.status === 'RESERVED' ? 'info' : 'warning'"
-      :closable="false"
-      show-icon
-    >
-      <template #title>
-        <span v-if="mod.status === 'RESERVED'">
-          此模块<strong>有意预留</strong>（不是排期中的待开发）
-        </span>
-        <span v-else-if="mod.status === 'PLANNED'">
-          此模块已进入排期，界面与业务代码待开发
-        </span>
-        <span v-else-if="mod.status === 'PARTIAL'">
-          此模块主路径已通，周边功能待补
-        </span>
-        <span v-else>功能可用</span>
+    <PageHeader :title="mod.title" :subtitle="lead">
+      <template #status><el-tag :type="st.tag" size="small" effect="light">{{ st.label }}</el-tag></template>
+      <template v-if="mod.entries?.length" #actions>
+        <el-button v-for="(e, i) in mod.entries" :key="e.path" :type="i ? '' : 'primary'" @click="router.push(e.path)">{{ e.label }}</el-button>
       </template>
-      <div class="plm-mf-banner-body">
-        {{ st.hint }}
-        <template v-if="mod.status === 'RESERVED'">
-          —— 把「预留」说成「待开发」会制造进度假象，所以这两件事在 AI_PLM 里始终分开表述。
-        </template>
-      </div>
-    </el-alert>
+    </PageHeader>
+
+    <!-- 还不能用的模块：把"为什么打不开"直接说清。可用的不需要这条 -->
+    <div v-if="mod.status !== 'READY'" class="plm-notice plm-notice--info">
+      <el-icon aria-hidden="true"><InfoFilled /></el-icon>
+      <span v-if="mod.status === 'RESERVED'">此模块<strong>有意预留</strong>：需求确认之前不开发，不计入待开发进度。</span>
+      <span v-else>{{ st.hint }}</span>
+    </div>
 
     <div v-if="error" class="plm-mf-apierr">
       平台数据接口未取到（{{ error }}）—— 下方"实际数据"一列为空，但模块定义（本地注册表）不受影响。
@@ -213,7 +196,7 @@ load()
                   有 {{ missingTables }} 张声明的表在库里找不到 —— 注册表与库结构已不一致。
                 </div>
                 <div v-else class="plm-mf-ok">
-                  全部声明的表均已建好 —— 该模块属"表在位、业务代码待补"。
+                  {{ mod.status === 'READY' ? '数据表齐全。' : '数据表已建好，业务功能待开发。' }}
                 </div>
               </template>
             </div>
@@ -228,7 +211,9 @@ load()
           <div class="plm-card">
             <div class="plm-card-head"><div class="plm-card-title">模块定位</div></div>
             <div class="plm-card-body">
-              <p class="plm-mf-text">{{ mod.summary || '（注册表未填写定位说明）' }}</p>
+              <p v-for="(para, i) in paras" :key="i" class="plm-mf-text">
+                <template v-for="(t, j) in para" :key="j"><b v-if="t.b">{{ t.s }}</b><template v-else>{{ t.s }}</template></template>
+              </p>
             </div>
           </div>
 
@@ -269,27 +254,7 @@ load()
 </template>
 
 <style scoped>
-.plm-mf-crumb {
-  font-size: 12px;
-  color: var(--plm-text-3);
-  margin-bottom: 4px;
-}
-.plm-mf-sep {
-  margin: 0 4px;
-}
-.plm-mf-phase {
-  margin-left: 8px;
-  font-size: 12px;
-  color: var(--plm-text-3);
-  font-weight: 400;
-}
-.plm-mf-banner {
-  margin-bottom: 14px;
-}
-.plm-mf-banner-body {
-  margin-top: 2px;
-  line-height: 1.6;
-}
+.plm-mf-text + .plm-mf-text { margin-top: 10px; }
 .plm-mf-apierr {
   margin-bottom: 14px;
   padding: 8px 12px;
@@ -336,6 +301,7 @@ load()
 }
 .plm-mf-text {
   margin: 0;
+  max-width: 80ch;
   line-height: 1.75;
   color: var(--plm-text-2);
   font-size: 13px;

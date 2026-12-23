@@ -327,9 +327,9 @@ onMounted(load)
 <style scoped>
 .page { padding: 16px; }
 .card-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
-.toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .pager { margin-top: 12px; }
-.muted { color: #909399; }
+.muted { color: var(--plm-text-3); }
 .gap { margin-right: 4px; }
 .evidence { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
 </style>

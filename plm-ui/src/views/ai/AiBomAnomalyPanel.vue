@@ -49,7 +49,10 @@ async function run() {
 <template>
   <div v-if="ai.isOn('bomAnomaly')" class="plm-card" style="margin-bottom: 12px" data-test="ai-bom-anomaly">
     <div class="plm-card-head">
-      <h3 class="plm-card-title"><el-icon style="margin-right: 4px"><MagicStick /></el-icon>异常检查</h3>
+      <h3 class="plm-card-title"><el-icon style="margin-right: 6px; color: var(--plm-ai); vertical-align: -2px"><MagicStick /></el-icon>异常检查</h3>
+      <span v-if="!result && !error" class="plm-dim" style="flex: 1; margin: 0 14px; font-size: 12px">
+        检查用量反常、疑似漏件、单位和材质是否相符。只提示，不改 BOM。
+      </span>
       <div>
         <span v-if="result" class="plm-dim" style="font-size: 12px; margin-right: 8px">
           {{ result.lineCount }} 行 · 规则 {{ result.ruleCount }} · 统计 {{ result.statCount }} · AI {{ result.aiCount }}
@@ -57,10 +60,7 @@ async function run() {
         <el-button size="small" :loading="loading" @click="run">{{ result ? '重新检查' : '检查' }}</el-button>
       </div>
     </div>
-    <div class="plm-card-body">
-      <div v-if="!result && !error && !loading" class="plm-dim">
-        用量反常、疑似漏件、单位与小数用量由系统按规则和其它已发布 BOM 统计判断；材质与件是否相符由 AI 判断。只提示，不改 BOM。
-      </div>
+    <div v-if="result || error" class="plm-card-body">
       <el-alert v-if="error" type="error" :title="error" :closable="false" show-icon />
       <template v-if="result">
         <el-alert v-if="result.degraded" type="warning" :closable="false" show-icon :title="result.degradeReason" style="margin-bottom: 8px" />
@@ -98,7 +98,7 @@ async function run() {
           </el-table-column>
         </el-table>
         <el-empty v-else description="没有发现异常" :image-size="50" />
-        <div v-if="(result.blockedCodes || []).length" style="color: #f56c6c; font-size: 12px; margin-top: 4px">
+        <div v-if="(result.blockedCodes || []).length" style="color: var(--plm-danger); font-size: 12px; margin-top: 4px">
           已拦截不在本 BOM 里的编码：{{ result.blockedCodes.join('、') }}
         </div>
         <div class="plm-dim" style="font-size: 11px; margin-top: 6px">

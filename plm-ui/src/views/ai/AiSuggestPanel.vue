@@ -116,7 +116,7 @@ async function dismiss() {
       <div v-if="decided" class="plm-dim" style="font-size: 12px; margin-top: 4px">
         {{ decided === 'ADOPTED' ? '已采纳（记为人的操作，可在审计日志查到）' : '已记为不采纳' }}
       </div>
-      <div v-if="(res.blocked || res.blockedCodes || []).length" style="color: #f56c6c; font-size: 12px; margin-top: 4px">
+      <div v-if="(res.blocked || res.blockedCodes || []).length" style="color: var(--plm-danger); font-size: 12px; margin-top: 4px">
         已拦截 AI 给出的不存在的选项：{{ (res.blocked || res.blockedCodes).join('、') }}
       </div>
     </template>
@@ -124,9 +124,9 @@ async function dismiss() {
 </template>
 
 <style scoped>
-.sugg { border: 1px solid #d9ecff; background: #f4f9ff; border-radius: 4px; padding: 8px 10px; margin: 8px 0; }
+.sugg { border: 1px solid color-mix(in srgb, var(--plm-ai) 24%, transparent); background: var(--plm-ai-bg); border-radius: 4px; padding: 8px 10px; margin: 8px 0; }
 .sugg-head { display: flex; align-items: center; gap: 8px; }
-.cand { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed #e4e7ed; }
+.cand { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--plm-border); }
 .cand:last-of-type { border-bottom: none; }
 .gap { margin-left: 4px; }
 </style>

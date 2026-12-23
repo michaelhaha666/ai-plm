@@ -44,5 +44,5 @@ function go(code) {
 
 <style scoped>
 .ai-cited { white-space: pre-wrap; }
-.ai-blocked { color: #f56c6c; }
+.ai-blocked { color: var(--plm-danger); }
 </style>

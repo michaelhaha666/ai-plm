@@ -115,7 +115,7 @@ onMounted(() => { load(); loadThreshold() })
         {{ result ? (THRESHOLD_SOURCE[result.thresholdSource] || result.thresholdSource) : '—（重建后显示）' }}
       </el-descriptions-item>
       <el-descriptions-item label="本次列出的通用件">{{ generalCount }}</el-descriptions-item>
-      <el-descriptions-item label="★ 已过期的条数">
+      <el-descriptions-item label="已过期的条数">
         <el-tag :type="staleCount ? 'warning' : 'success'" size="small">
           {{ staleCount ? `${staleCount} 条（BOM 已改，数还没重算）` : '0 条' }}
         </el-tag>
@@ -139,7 +139,7 @@ onMounted(() => { load(); loadThreshold() })
     <el-table :data="rows" v-loading="loading" border size="small">
       <el-table-column prop="partNumber" label="物料编码" width="160" />
       <el-table-column prop="partName" label="名称" min-width="180" />
-      <el-table-column prop="modelCount" label="★ 跨机型数" width="110" align="center" />
+      <el-table-column prop="modelCount" label="跨机型数" width="110" align="center" />
       <el-table-column prop="usageCount" label="被引用行数" width="110" align="center" />
       <el-table-column label="通用件" width="120" align="center">
         <template #default="{ row }">
@@ -208,8 +208,8 @@ onMounted(() => { load(); loadThreshold() })
 .page { padding: 16px; }
 .page__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .head-ops { display: flex; gap: 8px; }
-.muted { color: #909399; font-size: 12px; }
+.muted { color: var(--plm-text-3); font-size: 12px; }
 .mb12 { margin-bottom: 12px; }
 .mt12 { margin-top: 12px; }
-.toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
 </style>

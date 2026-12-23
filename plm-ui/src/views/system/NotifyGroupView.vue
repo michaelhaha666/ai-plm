@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { changeApi, metaApi, noticeApi, sysApi } from '@/api'
 import { toastError } from '@/api/request'
+import PageHeader from '@/components/PageHeader.vue'
 
 /**
  * 通知组维护（P3）。
@@ -319,16 +320,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="page">
+  <div class="plm-page">
+    <PageHeader title="通知组" subtitle="把「该通知谁」定义成组。变更通知单和受控发放都从这里取收件人，不用在单据上手填" />
     <el-card shadow="never">
-      <template #header>
-        <div class="card-head">
-          <h2 class="plm-page-title">通知组</h2>
-          <span class="muted">
-            把「该通知谁」变成数据 —— 变更通知单与受控发放都取这里，不在单据上手填收件人
-          </span>
-        </div>
-      </template>
 
       <div class="toolbar">
         <el-button type="primary" @click="openCreate">新建通知组</el-button>
@@ -402,8 +396,8 @@ onMounted(async () => {
             <el-button link type="danger" @click="remove(row)">删除</el-button>
           </template>
         </el-table-column>
+        <template #empty><EmptyState compact title="还没有通知组。至少建一个覆盖 CCB 与发起人的组，否则签发通知单时无人可发" /></template>
       </el-table>
-      <el-empty v-if="!loading && !rows.length" description="还没有通知组。至少建一个覆盖 CCB 与发起人的组，否则签发通知单时无人可发" />
     </el-card>
 
     <!-- 新建 / 编辑 -->
@@ -526,19 +520,17 @@ onMounted(async () => {
         <el-table-column prop="userName" label="收件人" min-width="140" />
         <el-table-column prop="reason" label="为什么是他" min-width="180" />
         <el-table-column prop="userId" label="用户 id" width="200" />
+        <template #empty><EmptyState compact title="这张单上这个组解析出 0 个人 —— 若它本该通知到人，问题就在规则里" /></template>
       </el-table>
-      <el-empty v-if="!previewRows.length" description="这张单上这个组解析出 0 个人 —— 若它本该通知到人，问题就在规则里" />
     </el-drawer>
   </div>
 </template>
 
 <style scoped>
-.page { padding: 16px; }
-.card-head { display: flex; align-items: center; gap: 12px; font-weight: 600; }
-.toolbar { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; flex-wrap: wrap; }
-.muted { color: #909399; font-size: 12px; font-weight: normal; }
-.sep { color: #606266; font-size: 13px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; flex-wrap: wrap; }
+.muted { color: var(--plm-text-3); font-size: 12px; font-weight: normal; }
+.sep { color: var(--plm-text-2); font-size: 13px; }
 .gap { margin-right: 4px; margin-bottom: 4px; }
 .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
-.boxed { background: #f5f7fa; border-radius: 3px; padding: 6px 8px; word-break: break-all; }
+.boxed { background: var(--plm-bg-subtle); border-radius: 3px; padding: 6px 8px; word-break: break-all; }
 </style>

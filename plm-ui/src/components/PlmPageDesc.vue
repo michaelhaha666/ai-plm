@@ -1,9 +1,9 @@
 <script setup>
 /**
- * 页面说明：默认最多两行，超出时给"展开 / 收起"。
+ * 页面说明：默认一行，超出时给"展开 / 收起"。
  *
  * 很多页面的说明里写着"为什么这么设计"的长文 —— 内容有价值，但不该挤掉真正要操作的东西。
- * 这里不删内容，只降层级：默认收成两行，需要的人点开看。
+ * 这里不删内容，只降层级：默认收成一行，需要的人点开看。
  *
  * ★ 输出仍是 p.plm-page-desc（BOM E2E 读它的 textContent；收起只是 CSS 截断，文字一个不少）。
  * 全局注册为 <PlmPageDesc>，页面里把 <p class="plm-page-desc"> 换成它即可，内部绑定原样保留。
@@ -38,20 +38,25 @@ onBeforeUnmount(() => ro?.disconnect())
     <p ref="el" class="plm-page-desc plm-desc" :class="{ 'plm-desc--open': open }"><slot /></p>
     <button v-if="overflow" type="button" class="plm-desc-toggle" :aria-expanded="open"
             @click="open = !open; $nextTick(measure)">
-      {{ open ? '收起说明' : '展开说明' }}
+      {{ open ? '收起' : '展开' }}
     </button>
   </div>
 </template>
 
 <style scoped>
 .plm-desc-wrap {
-  max-width: 820px;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--plm-space-2);
+  max-width: 860px;
+  margin-top: 6px;
 }
+.plm-desc-wrap .plm-desc { margin: 0; min-width: 0; font-size: var(--plm-fs-body); }
 .plm-desc {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
   overflow: hidden;
   color: var(--plm-text-2);
 }
@@ -61,8 +66,9 @@ onBeforeUnmount(() => ro?.disconnect())
   line-clamp: unset;
 }
 .plm-desc-toggle {
-  margin-top: 2px;
+  flex: none;
   padding: 0;
+  line-height: 1.6;
   border: 0;
   background: none;
   color: var(--plm-primary);

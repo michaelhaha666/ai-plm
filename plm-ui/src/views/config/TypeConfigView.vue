@@ -407,7 +407,7 @@ onMounted(async () => {
   transition: background 0.12s;
 }
 .plm-type-item:hover {
-  background: #f6f7f9;
+  background: var(--plm-bg-subtle);
 }
 .plm-type-item--active {
   background: var(--plm-primary-soft);

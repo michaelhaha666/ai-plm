@@ -1,35 +1,47 @@
 /* ============================================================================
    AI_PLM 全局样式
-   设计取向：极简专业（Stripe / Linear 那一路）—— 大面积留白、单一强调色、
-   零装饰性阴影。工业软件长时间盯屏幕，克制比花哨重要。
+   设计取向：工程图纸。纸面是带一点冷绿的中性灰，墨线是近黑的深青，
+   唯一的强调色是石油青；编码、版本、数量一律等宽数字，像图纸标题栏一样可以逐格核对。
+   工业软件长时间盯屏幕，克制比花哨重要：层级靠留白、字重和细线，不靠阴影和色块。
+
+   ★ 颜色只在这里定义。页面里不要再写 #xxxxxx —— 深色模式靠换这一组变量实现，
+     写死的颜色在深色下会变成一块刺眼的白，而浅色下看不出问题。
    ============================================================================ */
 
 :root {
-  /* 强调色。整个界面只有这一个彩色，其余都是中性灰阶 */
-  --plm-primary: #3b6ef6;
-  --plm-primary-hover: #2f5fe0;
-  --plm-primary-soft: #eef3ff;
+  color-scheme: light;
 
-  --plm-text-1: #14181f;   /* 主文本 */
-  --plm-text-2: #4a5261;   /* 次要文本 */
-  /* 辅助文字。原值 #8a92a3 在白底上对比度约 3.2:1，低于 WCAG AA 的 4.5:1；
-     调到 #687083（约 5:1）—— 工业软件长时间看屏，辅助文字也得读得清 */
-  --plm-text-3: #687083;
-  --plm-text-4: #9aa1b0;   /* 只用于占位符 / 禁用态，不承载信息 */
+  /* 强调色：石油青。与「成功绿」「AI 紫」拉开色相，三者不会混读 */
+  --plm-primary: #0b6470;
+  --plm-primary-hover: #084f59;
+  --plm-primary-soft: #e5f1f2;
+  --plm-on-primary: #ffffff;
 
-  --plm-bg-page: #f6f7f9;
+  --plm-text-1: #14201f;   /* 主文本 */
+  --plm-text-2: #41504f;   /* 次要文本 */
+  --plm-text-3: #5f6e6e;   /* 辅助文字，白底约 5.3:1，满足 WCAG AA */
+  --plm-text-4: #95a2a2;   /* 只用于占位符 / 禁用态，不承载信息 */
+
+  --plm-bg-page: #f3f5f4;
   --plm-bg-card: #ffffff;
-  --plm-border: #e6e8ee;
-  --plm-border-strong: #d5d8e2;
+  --plm-bg-raised: #ffffff;   /* 弹窗 / 下拉 */
+  --plm-bg-subtle: #f8faf9;   /* 卡片里的次级底色：表头、只读行、说明块 */
+  --plm-bg-hover: #eef3f2;
+  --plm-border: #e0e6e5;
+  --plm-border-strong: #c8d1d0;
+  --plm-shadow-pop: 0 12px 32px -8px rgba(12, 32, 32, .22), 0 2px 6px rgba(12, 32, 32, .06);
 
-  --plm-sidebar-bg: #191d26;
-  --plm-sidebar-text: #a9b0c0;
-  --plm-sidebar-active: #ffffff;
+  --plm-sidebar-bg: #eaeeed;
+  --plm-sidebar-text: #4a5958;
+  --plm-sidebar-strong: #1b2928;
+  --plm-sidebar-active: #0b6470;
+  --plm-sidebar-active-bg: #ffffff;
+  --plm-sidebar-hover: #dfe6e4;
 
-  --plm-radius: 8px;
+  --plm-radius: 10px;
   --plm-radius-sm: 6px;
 
-  /* 间距：只用这六档。页面里不再写 14px / 18px 这类随手值 */
+  /* 间距：只用这六档 */
   --plm-space-1: 4px;
   --plm-space-2: 8px;
   --plm-space-3: 12px;
@@ -38,74 +50,133 @@
   --plm-space-6: 32px;
 
   /* 字号层级：页标题 / 区块标题 / 正文 / 辅助 */
-  --plm-fs-title: 20px;
+  --plm-fs-title: 22px;
   --plm-fs-section: 14px;
   --plm-fs-body: 13px;
   --plm-fs-aux: 12px;
 
-  /* 侧栏字号：一级（分组）必须大于二级（模块）。
-     ★ 这一条是被"看起来像那么回事"坑出来的：改之前组头 11px、模块项 13px，
-     等于父级比子级小两号 —— 人眼扫侧栏时先抓到的是二级项，一级分组被读成
-     "某项下面挂了个小注释"，层级关系是反的。
-     ★ 差 1px 也不够：14 vs 13 在 216px 宽的深色栏里几乎读不出区别，等于没做。
-     定为 15 vs 13（差 2px）并叠加字重差（600 vs 400）—— 字号 + 字重 + 缩进
-     三路信号，任一路在某种屏/某种视力条件下失效，另外两路还在。
+  /* 侧栏字号：一级（分组）必须大于二级（模块），且至少差 2px ——
+     父级比子级小时层级会读反；差 1px 在窄栏里读不出来。字号 + 字重 + 缩进三路信号。
      ★ 由 check_ui_ue.py 断言 l1 > l2，改回去会红。 */
   --plm-fs-nav-l1: 15px;
   --plm-fs-nav-l2: 13px;
 
+  --plm-font: 'Inter', 'Segoe UI Variable Text', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+  --plm-font-mono: 'Cascadia Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+
   /* 语义状态色（全站统一，见 utils/status.js 的 tone）。
      success=已完成/有效  warning=进行中/待处理  danger=失败/失效/阻断  info=信息  neutral=无状态/草稿 */
-  --plm-success: #1f9d55;
-  --plm-success-bg: #eefaf2;
-  --plm-warning: #b7791f;
-  --plm-warning-bg: #fff8eb;
-  --plm-danger: #d64545;
-  --plm-danger-bg: #fdf0f0;
-  --plm-info: #3b6ef6;
-  --plm-info-bg: #eef3ff;
-  --plm-neutral: #5b6475;
-  --plm-neutral-bg: #f2f3f6;
+  --plm-success: #2b7436;
+  --plm-success-bg: #e8f4ea;
+  --plm-warning: #8d5a05;
+  --plm-warning-bg: #fcf2de;
+  --plm-danger: #b8342b;
+  --plm-danger-bg: #fbecea;
+  --plm-info: #2b5c9e;
+  --plm-info-bg: #e9f0f8;
+  --plm-neutral: #4f5e5e;
+  --plm-neutral-bg: #edf1f0;
 
   /* AI 入口专用色：和人工签字位（发布 / 批准 / 签署）视觉上明确区分 */
-  --plm-ai: #7c3aed;
-  --plm-ai-bg: #f5f0ff;
+  --plm-ai: #6641b8;
+  --plm-ai-bg: #f1ecfb;
 
-  /* BOM 差异/错误标注用的语义色。放在这里而不是各组件里写死，
-     因为"新增=红系、删除=绿系"这类约定在中国制造企业里恰恰是反的 ——
-     这里按 PLM 语境取：新增绿、删除红、变更黄，与变更单评审习惯一致。 */
-  --plm-add: #1f9d55;
-  --plm-add-bg: #eefaf2;
-  --plm-del: #d64545;
-  --plm-del-bg: #fdf0f0;
-  --plm-chg: #c47f17;
-  --plm-chg-bg: #fffbf0;
+  /* BOM 差异标注：按 PLM 语境取 新增绿、删除红、变更黄，与变更单评审习惯一致 */
+  --plm-add: var(--plm-success);
+  --plm-add-bg: var(--plm-success-bg);
+  --plm-del: var(--plm-danger);
+  --plm-del-bg: var(--plm-danger-bg);
+  --plm-chg: var(--plm-warning);
+  --plm-chg-bg: var(--plm-warning-bg);
+}
 
-  /* 覆盖 Element Plus 的主色，让内置组件与上面这一套一致 */
+html.dark {
+  color-scheme: dark;
+  --plm-primary: #57b8c3;
+  --plm-primary-hover: #7accd5;
+  --plm-primary-soft: #17333a;
+  --plm-on-primary: #06191c;
+
+  --plm-text-1: #e6eceb;
+  --plm-text-2: #b6c2c1;
+  --plm-text-3: #8fa09f;
+  --plm-text-4: #647574;
+
+  --plm-bg-page: #0e1415;
+  --plm-bg-card: #151d1e;
+  --plm-bg-raised: #1b2526;
+  --plm-bg-subtle: #1a2324;
+  --plm-bg-hover: #1f2a2b;
+  --plm-border: #263233;
+  --plm-border-strong: #3a4a4b;
+  --plm-shadow-pop: 0 16px 40px -8px rgba(0, 0, 0, .7), 0 0 0 1px #2a3738;
+
+  --plm-sidebar-bg: #0a0f10;
+  --plm-sidebar-text: #9aaaa9;
+  --plm-sidebar-strong: #dbe4e3;
+  --plm-sidebar-active: #7accd5;
+  --plm-sidebar-active-bg: #17262a;
+  --plm-sidebar-hover: #141c1d;
+
+  --plm-success: #74c283;
+  --plm-success-bg: #16291b;
+  --plm-warning: #ddab52;
+  --plm-warning-bg: #2d2413;
+  --plm-danger: #ee857c;
+  --plm-danger-bg: #331b19;
+  --plm-info: #87b1e6;
+  --plm-info-bg: #18263a;
+  --plm-neutral: #a5b3b2;
+  --plm-neutral-bg: #222e2f;
+  --plm-ai: #b69cf0;
+  --plm-ai-bg: #271f3b;
+}
+
+/* 覆盖 Element Plus 的变量，让内置组件与上面这一套一致。
+   选择器写两份：深色下 Element Plus 自带 html.dark 的变量，优先级更高，不写会被它盖回去 */
+:root,
+html.dark {
   --el-color-primary: var(--plm-primary);
-  --el-color-primary-light-3: #6b91f9;
-  --el-color-primary-light-5: #93b0fb;
-  --el-color-primary-light-7: #bccffd;
-  --el-color-primary-light-8: #d3dffe;
+  --el-color-primary-light-3: color-mix(in srgb, var(--plm-primary) 70%, var(--plm-bg-card));
+  --el-color-primary-light-5: color-mix(in srgb, var(--plm-primary) 50%, var(--plm-bg-card));
+  --el-color-primary-light-7: color-mix(in srgb, var(--plm-primary) 30%, var(--plm-bg-card));
+  --el-color-primary-light-8: color-mix(in srgb, var(--plm-primary) 20%, var(--plm-bg-card));
   --el-color-primary-light-9: var(--plm-primary-soft);
   --el-color-primary-dark-2: var(--plm-primary-hover);
-  --el-border-radius-base: 6px;
-  --el-font-size-base: 13px;
-  --el-text-color-primary: var(--plm-text-1);
-  --el-text-color-regular: var(--plm-text-2);
-  --el-border-color: var(--plm-border-strong);
-  --el-border-color-lighter: var(--plm-border);
-  --el-fill-color-blank: #ffffff;
-  --el-text-color-secondary: var(--plm-text-3);
-  --el-text-color-placeholder: var(--plm-text-4);
   --el-color-success: var(--plm-success);
   --el-color-success-light-9: var(--plm-success-bg);
   --el-color-warning: var(--plm-warning);
   --el-color-warning-light-9: var(--plm-warning-bg);
   --el-color-danger: var(--plm-danger);
   --el-color-danger-light-9: var(--plm-danger-bg);
+  --el-color-error: var(--plm-danger);
+  --el-color-error-light-9: var(--plm-danger-bg);
   --el-color-info: var(--plm-neutral);
   --el-color-info-light-9: var(--plm-neutral-bg);
+  --el-border-radius-base: 6px;
+  --el-font-size-base: 13px;
+  --el-font-family: var(--plm-font);
+  --el-text-color-primary: var(--plm-text-1);
+  --el-text-color-regular: var(--plm-text-2);
+  --el-text-color-secondary: var(--plm-text-3);
+  --el-text-color-placeholder: var(--plm-text-4);
+  --el-text-color-disabled: var(--plm-text-4);
+  --el-bg-color: var(--plm-bg-card);
+  --el-bg-color-page: var(--plm-bg-page);
+  --el-bg-color-overlay: var(--plm-bg-raised);
+  --el-border-color: var(--plm-border-strong);
+  --el-border-color-light: var(--plm-border);
+  --el-border-color-lighter: var(--plm-border);
+  --el-border-color-extra-light: var(--plm-border);
+  --el-fill-color: var(--plm-neutral-bg);
+  --el-fill-color-light: var(--plm-bg-hover);
+  --el-fill-color-lighter: var(--plm-bg-subtle);
+  --el-fill-color-extra-light: var(--plm-bg-subtle);
+  --el-fill-color-blank: var(--plm-bg-card);
+  --el-disabled-bg-color: var(--plm-bg-subtle);
+  --el-mask-color: color-mix(in srgb, var(--plm-bg-card) 78%, transparent);
+  --el-box-shadow-light: var(--plm-shadow-pop);
 }
 
 * {
@@ -121,8 +192,7 @@ body,
 }
 
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI',
-    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  font-family: var(--plm-font);
   font-size: 13px;
   color: var(--plm-text-1);
   background: var(--plm-bg-page);
@@ -132,14 +202,16 @@ body {
 
 /* 数字对齐用等宽，表格里编码/版本号才不会跳 */
 .plm-mono {
-  font-family: 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  font-family: var(--plm-font-mono);
   font-size: 12.5px;
   letter-spacing: -0.01em;
 }
 
 /* --- 页头 --------------------------------------------------------------- */
 .plm-page {
-  padding: 20px 24px 40px;
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 24px 28px 56px;
 }
 
 .plm-page-head {
@@ -147,12 +219,13 @@ body {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 
 .plm-page-title {
   margin: 0;
-  font-size: 19px;
+  font-size: var(--plm-fs-title);
+  line-height: 1.3;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--plm-text-1);
@@ -183,7 +256,7 @@ body {
   font-size: 12.5px;
   line-height: 1.6;
   color: var(--plm-text-3);
-  max-width: 780px;
+  max-width: 760px;
 }
 
 /* --- 卡片 --------------------------------------------------------------- */
@@ -191,6 +264,7 @@ body {
   background: var(--plm-bg-card);
   border: 1px solid var(--plm-border);
   border-radius: var(--plm-radius);
+  overflow: clip; /* 贴边的表头不能戳破圆角；用 clip 而不是 hidden，不会变成滚动容器 */
 }
 
 .plm-card-head {
@@ -261,12 +335,12 @@ body {
 }
 
 .plm-diff-row--changed {
-  background: #fffbf0;
+  background: var(--plm-chg-bg);
 }
 
 /* 第四类差异：行没动、挂在这一行上的替代件变了 */
 .plm-diff-row--substitute {
-  background: #f2f7ff;
+  background: var(--plm-info-bg);
 }
 
 .plm-diff-name {
@@ -289,303 +363,399 @@ body {
   font-weight: 500;
 }
 
-/* --- 登录页 ------------------------------------------------------------- */
-.plm-login-wrap {
-  display: flex;
-  height: 100%;
-  align-items: center;
-  justify-content: center;
-  background: var(--plm-bg-page);
-}
-
-.plm-login-box {
-  width: 380px;
-  padding: 36px 36px 28px;
-  background: #fff;
-  border: 1px solid var(--plm-border);
-  border-radius: 12px;
-}
-
-.plm-login-brand {
-  margin: 0 0 4px;
-  font-size: 21px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-
-.plm-login-sub {
-  margin: 0 0 26px;
-  font-size: 12.5px;
-  color: var(--plm-text-3);
-}
-
-.plm-login-hint {
-  margin-top: 18px;
-  padding: 10px 12px;
-  background: #f8f9fb;
-  border-radius: var(--plm-radius-sm);
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--plm-text-3);
-}
-
-/* --- 布局 --------------------------------------------------------------- */
+/* --- 布局：侧栏 + 主区 ---------------------------------------------------- */
 .plm-layout {
   display: flex;
   height: 100%;
+  background: var(--plm-bg-page);
 }
 
 .plm-side {
-  width: 216px;
-  flex: 0 0 216px;
+  width: 232px;
+  flex: 0 0 232px;
   background: var(--plm-sidebar-bg);
+  border-right: 1px solid var(--plm-border);
   display: flex;
   flex-direction: column;
-  transition: width 0.15s, flex-basis 0.15s;
+  transition: width .18s ease, flex-basis .18s ease;
 }
 
 /* 收起态：只留可用模块的图标窄轨（1200 宽以下默认收起，给内容区让位） */
 .plm-side--collapsed {
-  width: 56px;
-  flex: 0 0 56px;
+  width: 60px;
+  flex: 0 0 60px;
 }
 
 .plm-side-brand {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--plm-space-2);
-  padding: 18px 12px 16px 18px;
-  color: #fff;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  flex: none;
+  padding: 0 10px 0 16px;
+  color: var(--plm-sidebar-strong);
   font-size: 15px;
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: -.01em;
+  line-height: 1.25;
 }
-
-.plm-side--collapsed .plm-side-brand {
-  justify-content: center;
-  padding: 16px 0;
+.plm-side-brand > span { flex: 1; min-width: 0; }
+.plm-side-brand small {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--plm-text-3);
 }
+.plm-side-logo { width: 26px; height: 26px; flex: none; color: var(--plm-primary); }
+.plm-side--collapsed .plm-side-brand { justify-content: center; padding: 0; }
 
-.plm-side-toggle {
+.plm-side-toggle,
+.plm-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  padding: 0;
   border: 0;
   border-radius: var(--plm-radius-sm);
   background: transparent;
-  color: var(--plm-sidebar-text);
+  color: var(--plm-text-3);
   cursor: pointer;
+  transition: background .12s, color .12s;
 }
+.plm-side-toggle:hover { background: var(--plm-sidebar-hover); color: var(--plm-sidebar-strong); }
+.plm-icon-btn:hover { background: var(--plm-bg-hover); color: var(--plm-text-1); }
 
-.plm-side-toggle:hover {
-  background: #262c39;
-  color: #fff;
+.plm-side-nav {
+  flex: 1;
+  padding: 4px 10px 24px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--plm-border-strong) transparent;
 }
-
-.plm-side-nav--rail {
-  padding: 6px 8px;
-}
-
+.plm-side-nav--rail { padding: 4px 10px 16px; }
 .plm-side-nav--rail .plm-side-item {
   justify-content: center;
   /* 收起态没有一级分组头，二级项的缩进要抹掉，否则图标不在窄轨正中 */
   margin: 0 0 2px;
-  padding: 9px 0;
+  padding: 0;
+  height: 36px;
 }
+.plm-side-railsep { height: 1px; margin: 6px 8px; background: var(--plm-border-strong); }
 
 /* 「规划中」分区标题：未开发 / 有意预留的整组都排在它下面 */
 .plm-side-section {
-  margin: 20px 12px 4px;
+  margin: 20px 8px 4px;
   padding-top: 12px;
-  border-top: 1px solid #2a303c;
-  font-size: 11px;
-  color: #8b93a5;
-  letter-spacing: 0.06em;
+  border-top: 1px solid var(--plm-border-strong);
+  font-size: 12px;
+  color: var(--plm-text-3);
 }
 
-.plm-side-brand small {
-  display: block;
-  margin-top: 3px;
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--plm-sidebar-text);
-  letter-spacing: 0;
-}
-
-.plm-side-nav {
-  flex: 1;
-  padding: 6px 10px;
-  overflow-y: auto;
-}
-
-/* 分组头：可点击折叠。
-   一个完整 PLM 是 11 组 / 60 项，全展开的侧栏上千像素高，
-   折叠是可用性要求而不是装饰。 */
+/* 分组头：可点击折叠。一个完整 PLM 有 12 组 / 70 多项，折叠是可用性要求而不是装饰 */
 .plm-side-group {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 14px 8px 4px;
-  padding: 5px 6px;
+  gap: 10px;
+  height: 36px;
+  margin: 2px 0;
+  padding: 0 8px;
   border-radius: var(--plm-radius-sm);
-  /* 一级：比二级大一号 + 粗一档。原来这里是 11px/常规/#8b93a5 —— 比二级项还小还暗，
-     扫描侧栏时层级读反了（见上面 --plm-fs-nav-l1 的注释）。 */
+  /* 一级：比二级大 2px + 粗一档（见 --plm-fs-nav-l1 的注释） */
   font-size: var(--plm-fs-nav-l1);
   font-weight: 600;
-  letter-spacing: 0;
-  /* #e2e6ee 在 #191d26 上对比度约 11:1，是这一栏里最亮的一档 */
-  color: #e2e6ee;
+  color: var(--plm-sidebar-strong);
   cursor: pointer;
   user-select: none;
-  transition: color 0.12s, background 0.12s;
+  transition: background .12s;
 }
+.plm-side-group > .el-icon:first-child { color: var(--plm-text-3); }
+.plm-side-group:hover { background: var(--plm-sidebar-hover); }
+.plm-side-group--current > .el-icon:first-child { color: var(--plm-sidebar-active); }
+.plm-side-group--planned { font-weight: 500; color: var(--plm-text-3); }
+.plm-side-item--planned { opacity: .62; }
 
-.plm-side-group:hover,
-.plm-side-group:focus-visible {
-  color: #fff;
-  background: #232833;
-}
-
-.plm-side-group--planned {
-  /* 规划中的分组退后一档：还是比二级大（层级不能反），但暗下去 */
-  font-weight: 500;
-  color: #7c8497;
-}
-
-/* 规划中 / 预留的模块：可点（点进去是模块说明页），但视觉上退后一档 */
-.plm-side-item--planned {
-  opacity: 0.6;
-}
-
-.plm-side-caret {
-  transition: transform 0.15s;
-  flex: none;
-}
-
-.plm-side-group--open .plm-side-caret {
-  transform: rotate(90deg);
-}
+.plm-side-caret { transition: transform .15s; flex: none; color: var(--plm-text-4); }
+.plm-side-group--open .plm-side-caret { transform: rotate(90deg); }
 
 /* 折叠时显示组内项数 —— 否则一个折叠的分组看起来像"这组是空的" */
 .plm-side-gcount {
   margin-left: auto;
-  font-size: 10px;
-  padding: 0 5px;
-  border-radius: 8px;
-  background: #262c39;
-  color: #7c8497;
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--plm-text-3);
 }
+.plm-side-group--open .plm-side-caret { margin-left: auto; }
 
 .plm-side-item {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 8px 10px;
-  /* 二级：字号比一级小一号，并向右让出一级的折叠箭头宽度 —— 字号 + 缩进双信号，
-     只靠一个在低亮度屏上会丢 */
-  margin: 0 8px 2px 18px;
+  height: 32px;
+  padding: 0 10px;
+  /* 二级：与一级的文字左缘对齐，字号小 2px */
+  margin: 1px 0 1px 24px;
   border-radius: var(--plm-radius-sm);
   color: var(--plm-sidebar-text);
   font-size: var(--plm-fs-nav-l2);
   text-decoration: none;
   cursor: pointer;
-  transition: background 0.12s, color 0.12s;
+  transition: background .12s, color .12s;
 }
+.plm-side-item--top { margin-left: 0; padding: 0 8px; gap: 10px; height: 36px; font-size: var(--plm-fs-nav-l1); font-weight: 600; color: var(--plm-sidebar-strong); }
+.plm-side-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.plm-side-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* 只在「没做完」时才出现的小圆点。全绿的点等于没有信息，还抢视线 */
+.plm-side-dot { margin-left: auto; flex: none; width: 6px; height: 6px; border-radius: 50%; }
 
-/* 成熟度小圆点：绿=可用 / 黄=部分可用 / 灰=已规划 / 浅灰=有意预留。
-   放在侧栏是为了让"哪些模块还不能用"不用点进去就知道。 */
-.plm-side-dot {
-  margin-left: auto;
-  flex: none;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  opacity: 0.85;
-}
-
-.plm-side-item:hover {
-  background: #232833;
-  color: #dfe3ea;
-}
-
+.plm-side-item:hover { background: var(--plm-sidebar-hover); color: var(--plm-sidebar-strong); }
 .plm-side-item.router-link-active {
-  background: #262c39;
+  background: var(--plm-sidebar-active-bg);
   color: var(--plm-sidebar-active);
-  font-weight: 500;
-  /* 当前页：左侧主色竖条，深色背景上一眼能找到"我在哪" */
-  box-shadow: inset 3px 0 0 var(--plm-primary);
+  font-weight: 600;
   opacity: 1;
+  box-shadow: 0 1px 2px rgba(12, 32, 32, .08);
 }
 
-.plm-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
+.plm-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 .plm-topbar {
-  height: 50px;
-  flex: 0 0 50px;
+  height: 56px;
+  flex: 0 0 56px;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 14px;
-  padding: 0 22px;
-  background: #fff;
+  gap: 8px;
+  padding: 0 20px 0 28px;
   border-bottom: 1px solid var(--plm-border);
+  background: var(--plm-bg-page);
+}
+.plm-crumb { display: flex; align-items: center; gap: 8px; min-width: 0; margin-right: auto; font-size: 13px; color: var(--plm-text-3); white-space: nowrap; }
+.plm-crumb b { font-weight: 500; color: var(--plm-text-1); overflow: hidden; text-overflow: ellipsis; }
+.plm-crumb i { font-style: normal; color: var(--plm-text-4); }
+
+/* 全局搜索入口：看起来像输入框，点开是命令面板（Ctrl K） */
+.plm-search-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 300px;
+  height: 34px;
+  padding: 0 8px 0 11px;
+  border: 1px solid var(--plm-border-strong);
+  border-radius: 8px;
+  background: var(--plm-bg-card);
+  color: var(--plm-text-3);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color .12s;
+}
+.plm-search-trigger:hover { border-color: var(--plm-primary); }
+.plm-search-trigger span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plm-kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--plm-border);
+  border-radius: 4px;
+  background: var(--plm-bg-subtle);
+  font-family: var(--plm-font);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--plm-text-3);
 }
 
-.plm-topbar-user {
-  font-size: 12.5px;
-  color: var(--plm-text-2);
+.plm-user-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--plm-text-1);
+  font: inherit;
+  cursor: pointer;
 }
-
-.plm-content {
-  flex: 1;
-  overflow-y: auto;
-}
-
-/* --- 覆盖 Element Plus 若干默认观感 ------------------------------------- */
-.el-table th.el-table__cell {
-  background: #fafbfc !important;
+.plm-user-btn:hover { background: var(--plm-bg-hover); }
+.plm-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--plm-primary);
+  color: var(--plm-on-primary);
+  font-size: 12px;
   font-weight: 600;
-  color: var(--plm-text-2);
 }
+.plm-user-card { padding: 8px 16px 10px; min-width: 200px; line-height: 1.6; border-bottom: 1px solid var(--plm-border); margin-bottom: 4px; }
+.plm-user-card strong { display: block; font-size: 13px; color: var(--plm-text-1); }
+.plm-user-card span { font-size: 12px; color: var(--plm-text-3); }
 
+.plm-content { flex: 1; overflow-y: auto; scrollbar-gutter: stable; }
+.plm-side-mask { display: none; }
+
+@media (max-width: 860px) {
+  .plm-side,
+  .plm-side--collapsed {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 1500;
+    width: 264px;
+    transform: translateX(-100%);
+    transition: transform .2s ease;
+  }
+  .plm-side--mobile-open { transform: none; box-shadow: var(--plm-shadow-pop); }
+  .plm-side--mobile-open + .plm-side-mask { display: block; position: fixed; inset: 0; z-index: 1499; background: rgba(8, 18, 18, .45); }
+  .plm-topbar { padding: 0 12px; }
+  .plm-crumb > span, .plm-crumb > i { display: none; }
+  .plm-search-trigger { width: 36px; padding: 0; justify-content: center; }
+  .plm-search-trigger span, .plm-search-trigger .plm-kbd, .plm-user-btn .plm-user-name { display: none; }
+  .plm-page { padding: 16px 14px 40px !important; }
+  .plm-page-head { flex-wrap: wrap; }
+  .plm-page .el-col { max-width: 100%; flex: 0 0 100%; }
+  .el-dialog { --el-dialog-width: calc(100vw - 24px) !important; }
+}
+@media (min-width: 861px) { .plm-side-burger { display: none; } }
+
+/* --- Element Plus 观感统一 ------------------------------------------------ */
+
+/* 按钮 */
+.el-button { --el-button-font-weight: 500; }
+.el-button--primary {
+  --el-button-text-color: var(--plm-on-primary);
+  --el-button-hover-text-color: var(--plm-on-primary);
+  --el-button-active-text-color: var(--plm-on-primary);
+  --el-button-disabled-text-color: var(--plm-on-primary);
+  --el-button-hover-bg-color: var(--plm-primary-hover);
+  --el-button-hover-border-color: var(--plm-primary-hover);
+}
+.el-button--primary.is-link, .el-button--primary.is-text { --el-button-text-color: var(--plm-primary); --el-button-hover-text-color: var(--plm-primary-hover); }
+.el-button--primary.is-plain { --el-button-text-color: var(--plm-primary); --el-button-hover-text-color: var(--plm-on-primary); }
+.el-button:not(.is-link, .is-text, .el-button--primary, .el-button--danger, .el-button--success, .el-button--warning, .plm-ai-btn) {
+  --el-button-hover-text-color: var(--plm-text-1);
+  --el-button-hover-bg-color: var(--plm-bg-hover);
+  --el-button-hover-border-color: var(--plm-text-4);
+}
+.el-radio-button__original-radio:checked + .el-radio-button__inner { color: var(--plm-on-primary); }
+
+/* 表格：只留横向细线；数字列等宽；全站同一套表头 */
 .el-table {
-  font-size: 12.5px;
+  --el-table-header-bg-color: var(--plm-bg-subtle);
+  --el-table-row-hover-bg-color: var(--plm-bg-hover);
+  --el-table-current-row-bg-color: var(--plm-primary-soft);
+  --el-table-border-color: var(--plm-border);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.el-table th.el-table__cell {
+  background: var(--plm-bg-subtle) !important;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--plm-text-3);
+}
+.el-table--default .el-table__cell { padding: 9px 0; }
+.el-table--small .el-table__cell { padding: 7px 0; }
+.el-table--small { font-size: 13px; }
+.el-table .cell { padding: 0 12px; }
+.el-table--border .el-table__cell { border-right: 0 !important; }
+.el-table--border::before, .el-table--border::after,
+.el-table--border .el-table__inner-wrapper::after { display: none; }
+.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell { background: var(--plm-bg-card); }
+.el-table--striped .el-table__body tr.el-table__row--striped:hover td.el-table__cell { background: var(--plm-bg-hover); }
+.el-table__body tr:last-child td.el-table__cell { border-bottom-color: transparent; }
+.el-table__inner-wrapper::before { height: 0; }
+.el-table__empty-text { line-height: 1.6; width: auto; padding: 28px 16px; color: var(--plm-text-3); }
+.el-table__empty-text .plm-empty { padding: 12px 0; }
+/* 固定列的投影换成细线，和其余分隔语言一致 */
+.el-table .el-table-fixed-column--right.is-first-column::before { box-shadow: inset -1px 0 0 var(--plm-border) !important; }
+
+/* 直接放在页面上（没有卡片包着）的表格：自己长出卡片边框 */
+.plm-page > .el-table,
+.plm-page > div:not([class]) > .el-table,
+.plm-page .el-col > .el-table,
+.plm-tablebox {
+  border: 1px solid var(--plm-border);
+  border-radius: var(--plm-radius);
+  overflow: hidden;
 }
 
-.el-form-item__label {
-  font-size: 12.5px;
-  color: var(--plm-text-2);
+/* 行内操作：平时安静，指到这一行才显色。满屏红色「删除」会让真正的告警失去分量 */
+.el-table .el-button.is-link { --el-button-text-color: var(--plm-text-2); font-size: 13px; padding: 2px 4px; }
+.el-table .el-button.is-link + .el-button.is-link { margin-left: 6px; }
+.el-table .el-button.is-link:not(.el-button--danger):hover { color: var(--plm-primary); }
+.el-table .el-button--danger.is-link { color: var(--plm-text-4); }
+.el-table tr:hover .el-button--danger.is-link:not(.is-disabled),
+.el-table .el-button--danger.is-link:not(.is-disabled):focus-visible { color: var(--plm-danger); }
+
+/* 标签：实心浅底、无描边；描边款只用于「编码 / 归属」这类非状态信息 */
+.el-tag { --el-tag-border-radius: 4px; font-weight: 500; }
+.el-tag--light { border-color: transparent; }
+.el-tag--plain { --el-tag-bg-color: transparent; border-color: var(--plm-border-strong); font-weight: 400; }
+.el-tag--small { height: 21px; padding: 0 7px; }
+
+/* 表单与弹窗 */
+.el-input__wrapper, .el-select__wrapper, .el-textarea__inner { transition: box-shadow .12s; }
+.el-form-item__label { font-size: 13px; color: var(--plm-text-2); }
+.el-dialog {
+  --el-dialog-border-radius: 14px;
+  --el-dialog-bg-color: var(--plm-bg-raised);
+  --el-dialog-padding-primary: 24px;
+  box-shadow: var(--plm-shadow-pop);
+}
+.el-dialog__header { margin-right: 0; padding-bottom: 16px; }
+.el-dialog__title { font-size: 16px; font-weight: 600; }
+.el-dialog__headerbtn { top: 10px; right: 10px; }
+.el-dialog__footer { padding-top: 20px; }
+.el-drawer { --el-drawer-bg-color: var(--plm-bg-raised); }
+.el-overlay { background: rgba(8, 20, 20, .42); }
+.el-message-box { --el-messagebox-border-radius: 14px; padding: 20px; }
+.el-popper.is-light, .el-dropdown__popper { border-color: var(--plm-border) !important; border-radius: 10px; }
+
+.el-tabs__item { font-size: 13px; color: var(--plm-text-3); }
+.el-tabs__item.is-active { font-weight: 600; color: var(--plm-text-1); }
+.el-tabs__nav-wrap::after { height: 1px; background: var(--plm-border); }
+
+.el-alert { --el-alert-border-radius-base: 8px; padding: 10px 14px; }
+.el-alert--info.is-light, .el-alert--info { --el-alert-bg-color: var(--plm-bg-subtle); background: var(--plm-neutral-bg); color: var(--plm-text-2); }
+.el-alert .el-alert__title { font-size: 13px; line-height: 1.6; }
+.el-alert--warning .el-alert__description, .el-alert--info .el-alert__description,
+.el-alert--error .el-alert__description, .el-alert--success .el-alert__description { color: var(--plm-text-2); font-size: 13px; }
+
+.el-card { --el-card-border-radius: var(--plm-radius); --el-card-padding: 18px; border-color: var(--plm-border); }
+.el-card.is-always-shadow { box-shadow: none; }
+.el-descriptions { --el-descriptions-table-border: 1px solid var(--plm-border); --el-descriptions-item-bordered-label-background: var(--plm-bg-subtle); }
+.el-descriptions__label.el-descriptions__cell.is-bordered-label { font-weight: 400; color: var(--plm-text-3); }
+.el-descriptions__body { background: var(--plm-bg-card); }
+
+.el-pagination { --el-pagination-button-bg-color: transparent; --el-pagination-font-size: 13px; }
+.el-pagination.is-background .el-pager li, .el-pagination.is-background .btn-prev, .el-pagination.is-background .btn-next { background: transparent; }
+.el-pagination.is-background .el-pager li.is-active { background: var(--plm-primary-soft); color: var(--plm-primary); font-weight: 600; }
+.plm-page > .el-pagination, .plm-page .el-col > .el-pagination, .plm-card .el-pagination { justify-content: flex-end; padding: 12px 0 0; }
+.plm-pager .el-pagination { padding: 0; }
+
+.el-tree { --el-tree-node-content-height: 32px; background: transparent; }
+.el-tree-node__content { border-radius: var(--plm-radius-sm); }
+.el-tree--highlight-current .el-tree-node.is-current > .el-tree-node__content { background: var(--plm-primary-soft); color: var(--plm-primary); font-weight: 600; }
+.el-loading-spinner .path { stroke: var(--plm-primary); }
+.el-collapse { --el-collapse-header-bg-color: transparent; --el-collapse-content-bg-color: transparent; }
+.el-upload-dragger { background: var(--plm-bg-subtle); border-radius: 10px; }
+
+a { color: var(--plm-primary); }
+::selection { background: color-mix(in srgb, var(--plm-primary) 24%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
-.el-dialog__header {
-  margin-right: 0;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--plm-border);
-}
-
-.el-dialog__title {
-  font-size: 15px;
-  font-weight: 600;
-}
 
 /* 表格里的版本号/编码统一等宽 */
 .el-table .plm-cell-code {
-  font-family: 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  font-family: var(--plm-font-mono);
   font-size: 12.5px;
 }
 
@@ -614,6 +784,7 @@ body {
 }
 
 .plm-link {
+  font-weight: 500;
   color: var(--plm-primary);
   cursor: pointer;
   text-decoration: none;
@@ -651,7 +822,7 @@ body {
 /* 深层行（属于子件自己的 BOM，本结构里只读）用淡底色区分，
    让"这一行不归当前这棵树管"一眼可见，而不是点下去才报错 */
 .plm-row-foreign > td {
-  background: #fafbfd !important;
+  background: var(--plm-bg-subtle) !important;
   color: var(--plm-text-2);
 }
 
@@ -690,11 +861,11 @@ body {
 }
 
 .plm-err-row:hover {
-  background: #fafbfc;
+  background: var(--plm-bg-subtle);
 }
 
 .plm-err-rownum {
-  font-family: 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  font-family: var(--plm-font-mono);
   font-size: 12px;
   color: var(--plm-text-3);
   padding-top: 2px;
@@ -710,7 +881,7 @@ body {
 
 .plm-err-col {
   flex: 0 0 auto;
-  font-family: 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  font-family: var(--plm-font-mono);
   color: var(--plm-del);
   font-size: 12px;
 }
@@ -735,7 +906,7 @@ body {
   padding: 12px 14px;
   border: 1px solid var(--plm-border);
   border-radius: var(--plm-radius);
-  background: #fff;
+  background: var(--plm-bg-card);
 }
 
 .plm-diff-summary-num {
@@ -803,4 +974,27 @@ body {
 /* 危险操作文案（下拉菜单里的"撤销发布 / 废弃 / 撤销检出"等，菜单会被挂到 body 下，所以放全局） */
 .plm-danger-text {
   color: var(--plm-danger);
+}
+
+/* ---- 列比容器宽时，横向滚动条常显：否则右边被裁掉的列没人知道还在 ---- */
+.el-table .el-scrollbar__bar.is-horizontal { display: block !important; opacity: 1; height: 8px; }
+/* 间距统一由 gap 给，去掉 Element Plus 相邻按钮自带的 12px，避免一行里忽宽忽窄 */
+.plm-toolbar .el-button + .el-button, .toolbar .el-button + .el-button { margin-left: 0; }
+/* 页头右侧操作区：不论各页怎么写外层，都不许被标题挤换行 */
+.plm-page-head > div:last-child:not(:first-child) { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.plm-page-head > div:last-child:not(:first-child) > .el-button { margin-left: 0; }
+@media (max-width: 900px) { .plm-page-head > div:last-child:not(:first-child) { flex-shrink: 1; flex-wrap: wrap; } }
+/* 工具条紧跟裸表格时留出呼吸 */
+.plm-toolbar + .el-table, .plm-toolbar + div > .el-table:first-child, .plm-toolbar + .plm-card { margin-top: 12px; }
+.el-date-editor--datetimerange.el-input__wrapper { max-width: 380px; flex: 0 1 380px; }
+
+/* ---- 手机：页头上下叠放，工具条换行，操作列不再吸附（吸附会把名称列盖住） ---- */
+@media (max-width: 760px) {
+  .plm-page-head.plm-ph { flex-direction: column; align-items: stretch; gap: 12px; }
+  .plm-ph .plm-ph-actions { justify-content: flex-start; }
+  .el-table .el-table__inner-wrapper tr .el-table-fixed-column--right.el-table__cell.el-table__cell { position: static !important; }
+  .el-pagination .el-pagination__sizes { display: none; }
+  .el-table .el-table-fixed-column--right.is-first-column::before { display: none; }
+  .el-pagination { flex-wrap: wrap; row-gap: 8px; }
+  .el-pagination .el-pagination__jump { display: none; }
 }

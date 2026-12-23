@@ -331,7 +331,7 @@ onMounted(load)
                 <el-input v-model="form.rulesJson" type="textarea" :rows="7" />
                 <div class="plm-dim" style="font-size: 11.5px; margin-top: 6px">
                   <span class="plm-mono">[{"code":"R-01","when":{"field":"unit"},"assert":"NOT_BLANK","error":"第 {row} 行单位为空"}]</span>
-                  —— ★ when.field 必须是列映射里出现过的 field，否则这条规则<b>永远不会命中</b>（静默失效）
+                  —— when.field 必须是列映射里出现过的 field，否则这条规则<b>永远不会命中</b>（静默失效）
                 </div>
               </el-tab-pane>
 
@@ -406,7 +406,7 @@ onMounted(load)
 
 <style scoped>
 .plm-tpl-item { padding: 9px 12px; border-radius: var(--plm-radius-sm); cursor: pointer; transition: background 0.12s; }
-.plm-tpl-item:hover { background: #f6f7f9; }
+.plm-tpl-item:hover { background: var(--plm-bg-subtle); }
 .plm-tpl-item--active { background: var(--plm-primary-soft); }
 .plm-tpl-name { font-size: 13px; color: var(--plm-text-1); display: flex; align-items: center; gap: 6px; }
 .plm-tpl-code { margin-top: 2px; font-size: 11.5px; color: var(--plm-text-3); }

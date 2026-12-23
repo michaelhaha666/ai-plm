@@ -267,21 +267,21 @@ onMounted(async () => {
           </div>
 
           <div class="plm-diff-summary">
-            <div class="plm-diff-summary-item" style="border-color: #bfe6cf; background: var(--plm-add-bg)">
+            <div class="plm-diff-summary-item" style="border-color: color-mix(in srgb, var(--plm-success) 35%, transparent); background: var(--plm-add-bg)">
               <div class="plm-diff-summary-num plm-new">{{ diff.addedCount ?? 0 }}</div>
               <div class="plm-diff-summary-label">新增</div>
             </div>
-            <div class="plm-diff-summary-item" style="border-color: #f0c9c9; background: var(--plm-del-bg)">
+            <div class="plm-diff-summary-item" style="border-color: color-mix(in srgb, var(--plm-danger) 35%, transparent); background: var(--plm-del-bg)">
               <div class="plm-diff-summary-num plm-old">{{ diff.removedCount ?? 0 }}</div>
               <div class="plm-diff-summary-label">删除</div>
             </div>
-            <div class="plm-diff-summary-item" style="border-color: #f0dcb4; background: var(--plm-chg-bg)">
+            <div class="plm-diff-summary-item" style="border-color: color-mix(in srgb, var(--plm-warning) 35%, transparent); background: var(--plm-chg-bg)">
               <div class="plm-diff-summary-num" style="color: var(--plm-chg)">{{ diff.changedCount ?? 0 }}</div>
               <div class="plm-diff-summary-label">变更</div>
             </div>
             <!-- 第四类：行本身没变、替代件变了。与前三类并列，不是"变更"的子类 -->
-            <div class="plm-diff-summary-item" style="border-color: #c7dbf7; background: #f2f7ff">
-              <div class="plm-diff-summary-num" style="color: #409eff">
+            <div class="plm-diff-summary-item" style="border-color: color-mix(in srgb, var(--plm-ai) 24%, transparent); background: var(--plm-info-bg)">
+              <div class="plm-diff-summary-num" style="color: var(--plm-primary)">
                 {{ diff.substituteCount ?? 0 }}
               </div>
               <div class="plm-diff-summary-label">替代变更</div>
@@ -381,7 +381,7 @@ onMounted(async () => {
               两侧<b>没有差异</b>。<br />
               <span class="plm-dim">
                 如果这出乎意料，先确认选的是不是同一棵结构、或者两侧的快照是不是同一次发布的
-                —— 差异对比比的是**已发布基线**，改动还没发布是看不出来的。
+                —— 差异对比比的是<b>已发布基线</b>，改动还没发布是看不出来的。
               </span>
             </div>
           </template>

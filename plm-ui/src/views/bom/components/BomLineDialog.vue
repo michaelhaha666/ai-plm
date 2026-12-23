@@ -243,7 +243,7 @@ async function submit() {
           <template v-if="lockRevision">
             锁定到
             <span class="plm-mono">{{ lockTarget?.revision || '（未知）' }}</span>
-            —— 子件升大版本后本行**不会**自动跟着变
+            —— 子件升大版本后本行<b>不会</b>自动跟着变
           </template>
           <template v-else>
             跟随子件最新大版本（推荐：绝大多数装配关系是"永远用最新设计"）

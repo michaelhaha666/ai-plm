@@ -308,7 +308,7 @@ onMounted(loadTypes)
 
 <style scoped>
 .plm-dt-item { padding: 9px 12px; border-radius: var(--plm-radius-sm); cursor: pointer; transition: background 0.12s; }
-.plm-dt-item:hover { background: #f6f7f9; }
+.plm-dt-item:hover { background: var(--plm-bg-subtle); }
 .plm-dt-item--active { background: var(--plm-primary-soft); }
 .plm-dt-name { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--plm-text-1); }
 .plm-dt-code { margin-top: 2px; font-size: 11.5px; }

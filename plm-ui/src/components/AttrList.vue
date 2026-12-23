@@ -60,7 +60,7 @@ const rows = computed(() => props.values || [])
   border-bottom: none;
 }
 .plm-attr-row--changed {
-  background: #fffbf0;
+  background: var(--plm-warning-bg);
 }
 .plm-attr-name {
   font-size: 12.5px;

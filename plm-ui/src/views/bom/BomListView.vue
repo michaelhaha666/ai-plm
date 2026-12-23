@@ -253,7 +253,7 @@ onMounted(async () => {
           <div class="plm-empty">
             <template v-if="query.keyword">
               没有父件编码/名称包含「{{ query.keyword }}」的 BOM。<br />
-              <span class="plm-dim">注意：这里搜的是**父件**，不是结构自身。</span>
+              <span class="plm-dim">注意：这里搜的是<b>父件</b>，不是结构自身。</span>
             </template>
             <template v-else>
               还没有任何 BOM 结构。<br />

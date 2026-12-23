@@ -80,7 +80,7 @@ async function runTransform(dryRun) {
   if (!dryRun) {
     try {
       await ElMessageBox.confirm(
-        '执行转换会**写入目标视图的结构**：目标树会被整棵重建'
+        '执行转换会写入目标视图的结构：目标树会被整棵重建'
           + (transformForm.value.overwrite ? '（已勾选"覆盖已有"）' : '，若目标已存在且未勾选覆盖会被拒绝')
           + '。\n建议先用「预览」确认剔除行数。',
         '执行视图转换',

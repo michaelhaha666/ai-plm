@@ -175,7 +175,7 @@ onMounted(load)
                @close="issued = null">
       <el-alert type="warning" :closable="false" show-icon
                 title="明文只显示这一次" description="关闭后无法再查看（系统只保存摘要）。请现在复制并交给使用方妥善保管。" />
-      <div class="plm-mono" style="margin: 16px 0; padding: 10px; background: var(--plm-bg-2, #f5f5f5); word-break: break-all"
+      <div class="plm-mono" style="margin: 16px 0; padding: 10px; background: var(--plm-bg-2, var(--plm-bg-subtle)); word-break: break-all"
            data-test="issued-token">{{ issued?.token }}</div>
       <template #footer>
         <el-button @click="copyToken">复制</el-button>

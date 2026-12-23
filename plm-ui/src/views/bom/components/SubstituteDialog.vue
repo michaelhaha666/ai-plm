@@ -161,7 +161,7 @@ async function remove(r) {
       <el-button size="small" :loading="loading" @click="load">刷新</el-button>
       <div class="plm-toolbar-sep" />
       <span class="plm-dim">
-        这里列出的是**这一行**的替代。"全局替代"与"成组替代"也会一并列出，但需在各自入口维护。
+        这里列出的是<b>这一行</b>的替代。"全局替代"与"成组替代"也会一并列出，但需在各自入口维护。
       </span>
     </div>
 

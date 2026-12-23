@@ -380,8 +380,8 @@ onMounted(async () => {
             <el-table-column label="发布时间" width="170">
               <template #default="{ row }">{{ fmtTime(row.issuedAt) }}</template>
             </el-table-column>
+            <template #empty><EmptyState compact title="目前没有发给你的变更通知" /></template>
           </el-table>
-          <el-empty v-if="!loadingMine && !mine.length" description="目前没有发给你的变更通知" />
         </el-tab-pane>
 
         <el-tab-pane label="按 ECO 查看 / 签发" name="eco">
@@ -416,8 +416,8 @@ onMounted(async () => {
             <el-table-column label="创建时间" width="170">
               <template #default="{ row }">{{ fmtTime(row.createdAt) }}</template>
             </el-table-column>
+            <template #empty><EmptyState compact title="这张 ECO 还没有发过通知单" /></template>
           </el-table>
-          <el-empty v-if="eco && !loadingEco && !ecoNotices.length" description="这张 ECO 还没有发过通知单" />
         </el-tab-pane>
       </el-tabs>
     </el-card>
@@ -588,8 +588,8 @@ onMounted(async () => {
 <style scoped>
 .page { padding: 16px; }
 .card-head { display: flex; align-items: center; gap: 12px; font-weight: 600; }
-.toolbar { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
-.muted { color: #909399; font-size: 12px; font-weight: normal; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+.muted { color: var(--plm-text-3); font-size: 12px; font-weight: normal; }
 .sec { margin: 18px 0 8px; font-size: 14px; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
 .gap { margin-left: 4px; margin-bottom: 4px; }
@@ -597,5 +597,5 @@ onMounted(async () => {
 .eff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
 .preview { margin-top: 6px; }
 .content { white-space: pre-wrap; }
-.bad { color: #f56c6c; font-weight: 600; }
+.bad { color: var(--plm-danger); font-weight: 600; }
 </style>

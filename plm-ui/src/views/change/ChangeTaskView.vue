@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { changeApi } from '@/api'
 import { toastError } from '@/api/request'
+import { CHANGE_ACTION, CHANGE_STATE, fmtTime } from '@/utils/labels'
 import PageHeader from '@/components/PageHeader.vue'
 import SectionCard from '@/components/SectionCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -108,12 +109,14 @@ onMounted(load)
     </PageHeader>
 
     <el-row :gutter="16">
-      <el-col :xs="24" :lg="12">
+      <el-col :xs="24" :xl="12">
         <SectionCard title="待执行" data-test="chgtask-pending">
           <el-table :data="pending" size="small" border>
             <el-table-column prop="changeNo" label="单号" min-width="130" />
             <el-table-column prop="name" label="标题" min-width="150" show-overflow-tooltip />
-            <el-table-column prop="stateCode" label="状态" width="110" />
+            <el-table-column label="状态" width="90">
+              <template #default="{ row }">{{ CHANGE_STATE[row.stateCode] || row.stateCode }}</template>
+            </el-table-column>
             <el-table-column label="影响项" width="80" align="right">
               <template #default="{ row }">{{ row.affectedCount }}</template>
             </el-table-column>
@@ -122,7 +125,7 @@ onMounted(load)
                 <span :class="{ warn: row.pendingCount > 0 }">{{ row.pendingCount }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="150" align="center">
+            <el-table-column label="操作" width="190" align="center" fixed="right">
               <template #default="{ row }">
                 <el-button link type="primary" :loading="executing === row.changeNo" @click="execute(row)">执行</el-button>
                 <el-button link @click="verify(row, true)">通过</el-button>
@@ -134,13 +137,13 @@ onMounted(load)
         </SectionCard>
       </el-col>
 
-      <el-col :xs="24" :lg="12" class="side">
+      <el-col :xs="24" :xl="12" class="side">
         <SectionCard title="执行记录（跨单回溯）" data-test="chgtask-logs">
           <template #extra>
             <el-select v-model="logAction" size="small" style="width: 140px" @change="loadLogs">
-              <el-option label="执行 EXECUTE" value="EXECUTE" />
-              <el-option label="验证 VERIFY" value="VERIFY" />
-              <el-option label="关闭 CLOSE" value="CLOSE" />
+              <el-option label="执行" value="EXECUTE" />
+              <el-option label="验证" value="VERIFY" />
+              <el-option label="关闭" value="CLOSE" />
               <el-option label="全部" value="" />
             </el-select>
           </template>
@@ -148,14 +151,18 @@ onMounted(load)
                     clearable @keyup.enter="loadLogs" />
           <el-table :data="logs" size="small" border max-height="420">
             <el-table-column prop="changeNo" label="单号" min-width="120" />
-            <el-table-column prop="action" label="动作" width="90" />
+            <el-table-column label="动作" width="100">
+              <template #default="{ row }">{{ CHANGE_ACTION[row.action] || row.action }}</template>
+            </el-table-column>
             <el-table-column label="状态变化" width="150">
               <template #default="{ row }">
-                {{ row.fromState || '—' }} → {{ row.toState || '—' }}
+                {{ CHANGE_STATE[row.fromState] || row.fromState || '—' }} → {{ CHANGE_STATE[row.toState] || row.toState || '—' }}
               </template>
             </el-table-column>
             <el-table-column prop="operatorName" label="操作人" width="90" />
-            <el-table-column prop="operatedAt" label="时间" min-width="140" />
+            <el-table-column label="时间" width="170">
+              <template #default="{ row }">{{ fmtTime(row.operatedAt) }}</template>
+            </el-table-column>
             <template #empty><EmptyState title="没有匹配的执行记录" /></template>
           </el-table>
         </SectionCard>
@@ -165,6 +172,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-.warn { color: #e6a23c; font-weight: 600; }
-@media (max-width: 1199px) { .side { margin-top: var(--plm-space-4); } }
+.warn { color: var(--plm-warning); font-weight: 600; }
+@media (max-width: 1919px) { .side { margin-top: var(--plm-space-4); } }
 </style>

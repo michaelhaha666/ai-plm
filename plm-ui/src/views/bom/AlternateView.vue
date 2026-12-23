@@ -212,7 +212,7 @@ onMounted(searchParts)
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="★ 方向" width="190">
+      <el-table-column label="方向" width="190">
         <template #default="{ row }">
           <el-tag :type="directionTag(row).type" size="small">{{ directionTag(row).label }}</el-tag>
         </template>
@@ -256,8 +256,8 @@ onMounted(searchParts)
 <style scoped>
 .page { padding: 16px; }
 .page__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.muted { color: #909399; font-size: 12px; }
+.muted { color: var(--plm-text-3); font-size: 12px; }
 .mb12 { margin-bottom: 12px; }
 .ml6 { margin-left: 6px; }
-.toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
 </style>

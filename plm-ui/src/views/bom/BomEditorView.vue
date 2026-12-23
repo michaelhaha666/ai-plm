@@ -24,6 +24,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import BomLineDialog from './components/BomLineDialog.vue'
 import EffectivityDialog from './components/EffectivityDialog.vue'
 import SubstituteDialog from './components/SubstituteDialog.vue'
+import PageHeader from '@/components/PageHeader.vue'
 import AiBomAnomalyPanel from '@/views/ai/AiBomAnomalyPanel.vue'
 import { bomApi } from '@/api'
 import { toastError } from '@/api/request'
@@ -210,6 +211,13 @@ async function loadAll() {
   }
 }
 
+/** 行内只留最常用的四个；插行 / 反查 / 删除收进「⋯」，删除仍有二次确认 */
+function onRowMore(cmd, row) {
+  if (cmd === 'insert') return addLine(row.lineId)
+  if (cmd === 'used') return gotoWhereUsed(row)
+  if (cmd === 'delete') return deleteLine(row)
+}
+
 /** 操作条「更多」：不常用的维护动作收在这里，撤销发布是危险操作（已有二次确认） */
 function onBomMore(cmd) {
   if (cmd === 'reload') return loadAll()
@@ -219,7 +227,8 @@ function onBomMore(cmd) {
 }
 
 onMounted(loadAll)
-watch(structureId, loadAll)
+// 离开本页时路由参数先变成 undefined，不能拿它再去请求一次
+watch(structureId, (id) => { if (id) loadAll() })
 
 // ---------------------------------------------------------------------
 // 视图切换
@@ -385,7 +394,7 @@ async function publish() {
 async function revoke() {
   try {
     await ElMessageBox.confirm(
-      '撤销发布：状态退回草稿，**快照会被丢弃**，读取回到实时递归展开。\n'
+      '撤销发布：状态退回草稿，快照会被丢弃，读取回到实时递归展开。\n'
         + '反查（where-used）走的是发布时重建的闭包，撤销后闭包仍是旧的 —— '
         + '直到你再次发布才会重建。生产环境撤销前请确认没有下游在用这个基线。',
       '撤销发布',
@@ -464,114 +473,65 @@ function effChipLabel(list) {
 
 <template>
   <div class="plm-page">
-    <!-- 页头 -->
-    <div class="plm-page-head">
-      <div style="min-width: 0">
-        <h2 class="plm-page-title">
-          <template v-if="structure">
-            <span class="plm-mono">{{ structure.parentPartNumber }}</span>
-            {{ structure.parentPartName }}
-            <el-tag size="small" effect="plain" style="margin-left: 6px">
-              {{ structure.parentRevision }} 版
-            </el-tag>
-            <el-tag
-              size="small"
-              :type="bomStateTagType(structure.stateCode)"
-              effect="light"
-              style="margin-left: 4px"
-            >
-              {{ bomStateLabel(structure.stateCode) }}
-            </el-tag>
-          </template>
-          <template v-else>BOM 编辑器</template>
-        </h2>
-        <PlmPageDesc>
-          <template v-if="structure">
-            视图 <b>{{ structure.viewName }}</b>（<span class="plm-mono">{{ structure.viewCode }}</span>）·
-            直接行 {{ directLines.length }} ·
-            展开节点 {{ nodeCount }} ·
-            层深 {{ structure.maxDepth ?? 0 }}
-            <template v-if="foreignCount">
-              · <span style="color: var(--plm-chg)">其中 {{ foreignCount }} 行属于子件自己的 BOM（只读）</span>
-            </template>
-          </template>
-        </PlmPageDesc>
-      </div>
-      <div class="plm-toolbar">
-        <el-button text @click="router.push({ name: 'bom-list' })">
-          <el-icon style="margin-right: 4px"><ArrowLeft /></el-icon>返回列表
-        </el-button>
+    <PageHeader back="BOM 列表" @back="router.push({ name: 'bom-list' })">
+      <template #title>
+        <template v-if="structure"><span class="plm-mono">{{ structure.parentPartNumber }}</span> {{ structure.parentPartName }}</template>
+        <template v-else>BOM 编辑器</template>
+      </template>
+      <template v-if="structure" #status>
+        <el-tag size="small" effect="plain">{{ structure.parentRevision }} 版</el-tag>
+        <el-tag size="small" :type="bomStateTagType(structure.stateCode)" effect="light">{{ bomStateLabel(structure.stateCode) }}</el-tag>
+      </template>
+      <template v-if="structure" #subtitle>
+        {{ structure.viewName }} · 直接行 {{ directLines.length }} · 展开节点 {{ nodeCount }} · 层深 {{ structure.maxDepth ?? 0 }}
+        <template v-if="foreignCount"> · 其中 {{ foreignCount }} 行属于子件自己的 BOM，在这里只读</template>
+      </template>
+      <template #actions>
+        <el-button @click="exportXlsx">导出 xlsx</el-button>
         <el-button @click="router.push({ name: 'bom-import' })">导入</el-button>
-      </div>
-    </div>
+        <el-button type="primary" :disabled="!canEdit" title="签字位：发布后冻结，修改需走变更单" @click="publish">
+          <el-icon style="margin-right: 4px"><Stamp /></el-icon>发布
+        </el-button>
+        <el-dropdown trigger="click" @command="onBomMore">
+          <el-button aria-label="更多操作"><el-icon><MoreFilled /></el-icon></el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="reload">刷新</el-dropdown-item>
+              <el-dropdown-item command="counters" :disabled="!canEdit">刷新节点数</el-dropdown-item>
+              <el-dropdown-item command="closure" :disabled="!canEdit">重建闭包</el-dropdown-item>
+              <el-dropdown-item command="revoke" :disabled="!released" divided>
+                <span :class="{ 'plm-danger-text': released }">撤销发布</span>
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </template>
+    </PageHeader>
 
-    <!-- 视图切换 -->
-    <div class="plm-card" style="margin-bottom: 12px">
-      <div class="plm-card-body" style="padding: 12px 18px">
+    <!-- 控制台：视图、编辑、生效性口径都在一张卡里，树表紧跟其后 -->
+    <div class="plm-card bom-ctl">
+      <div class="plm-toolbar bom-row bom-views">
+        <el-button
+          v-for="v in viewOptions"
+          :key="v.viewCode"
+          text
+          :class="{ on: v.current }"
+          :aria-pressed="v.current"
+          @click="switchView(v)"
+        >
+          {{ v.name }}<small :class="{ rel: v.structure?.stateCode === 'RELEASED' }">{{ v.structure ? bomStateLabel(v.structure.stateCode) : '未建' }}</small>
+        </el-button>
+        <router-link class="plm-link bom-more" :to="{ name: 'bom-views' }">管理视图</router-link>
+      </div>
+      <div class="bom-row">
         <div class="plm-toolbar">
-          <span class="plm-dim" style="margin-right: 2px">视图：</span>
-          <el-button
-            v-for="v in viewOptions"
-            :key="v.viewCode"
-            size="small"
-            :type="v.current ? 'primary' : ''"
-            :plain="!v.current"
-            @click="switchView(v)"
-          >
-            {{ v.name }}
-            <el-tag
-              v-if="v.structure"
-              size="small"
-              effect="plain"
-              :type="bomStateTagType(v.structure.stateCode)"
-              style="margin-left: 6px"
-            >
-              {{ bomStateLabel(v.structure.stateCode) }}
-            </el-tag>
-            <span v-else class="plm-dim" style="margin-left: 6px">未建</span>
-          </el-button>
-          <div class="plm-toolbar-sep" />
-          <router-link class="plm-link plm-dim" :to="{ name: 'bom-views' }">
-            视图本身是数据 —— 去「视图与转换」加一个
-          </router-link>
-        </div>
-      </div>
-    </div>
-
-    <!-- 操作条：左边编辑，右边发布；不常用的收进「更多」。生效性口径单独一行 -->
-    <div class="plm-card" style="margin-bottom: 12px">
-      <div class="plm-card-body" style="padding: 10px 18px">
-        <div class="plm-toolbar plm-bom-actions">
           <el-button size="small" :disabled="!canEdit" @click="addLine(null)">
             <el-icon style="margin-right: 4px"><Plus /></el-icon>新增行
           </el-button>
           <el-button size="small" text @click="recomputeExpandKeys(40)">全部展开</el-button>
           <el-button size="small" text @click="recomputeExpandKeys(2)">收起</el-button>
-
-          <span style="flex: 1" />
-
-          <el-button size="small" @click="exportXlsx">导出 xlsx</el-button>
-          <el-button size="small" type="primary" :disabled="!canEdit" title="签字位：发布后冻结，修改需走变更单"
-                     @click="publish">
-            <el-icon style="margin-right: 4px"><Stamp /></el-icon>发布
-          </el-button>
-          <el-dropdown trigger="click" @command="onBomMore">
-            <el-button size="small" aria-label="更多操作">更多<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="reload">刷新</el-dropdown-item>
-                <el-dropdown-item command="counters" :disabled="!canEdit">刷新节点数</el-dropdown-item>
-                <el-dropdown-item command="closure" :disabled="!canEdit">重建闭包</el-dropdown-item>
-                <el-dropdown-item command="revoke" :disabled="!released" divided>
-                  <span :class="{ 'plm-danger-text': released }">撤销发布</span>
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </div>
-
-        <!-- 生效性口径：这台机器 / 这个日期装哪些件 -->
-        <div class="plm-toolbar plm-bom-eff">
+          <div class="plm-toolbar-sep" />
+          <!-- 生效性口径：这台机器 / 这个日期装哪些件 -->
           <span class="plm-dim">按生效性查看：</span>
           <el-date-picker
             v-model="effQuery.asOf"
@@ -619,33 +579,6 @@ function effChipLabel(list) {
       </div>
     </div>
 
-    <!-- 快照信息 -->
-    <div v-if="snapshotInfo" class="plm-card" style="margin-bottom: 12px">
-      <div class="plm-card-body" style="padding: 10px 18px">
-        <div class="plm-toolbar" style="font-size: 12.5px">
-          <span class="plm-dim">快照：</span>
-          <template v-if="snapshotInfo.contentHash">
-            <el-tag v-if="snapshotInfo.stale" size="small" type="warning" effect="light">已过期</el-tag>
-            <el-tag v-else size="small" type="success" effect="plain">新鲜</el-tag>
-            <span class="plm-dim">节点 {{ snapshotInfo.nodeCount }} / 层深 {{ snapshotInfo.maxDepth }}</span>
-            <span class="plm-dim">生成于 {{ fmtTime(snapshotInfo.createdAt) }}</span>
-            <span class="plm-mono plm-dim" :title="snapshotInfo.contentHash">{{ snapshotInfo.contentHash.slice(0, 12) }}…</span>
-          </template>
-          <span v-else class="plm-dim">尚未发布过，打开时实时展开</span>
-          <el-tooltip placement="top" :show-after="200">
-            <template #content>
-              快照是发布那一刻的全量展开结果。已发布且快照新鲜时，打开 BOM 直接读快照；否则实时展开。
-              按生效性查看也走快照：先拿全量树，再按实时挂载的生效性裁剪。
-            </template>
-            <el-icon class="plm-dim" tabindex="0" aria-label="快照说明"><QuestionFilled /></el-icon>
-          </el-tooltip>
-        </div>
-        <div v-if="snapshotInfo.hint" class="plm-dim" style="margin-top: 6px; color: var(--plm-chg)">
-          {{ snapshotInfo.hint }}
-        </div>
-      </div>
-    </div>
-
     <!-- AI 异常检查（只提示不改 BOM；能力关掉整块不出现） -->
     <AiBomAnomalyPanel :structure-id="structureId" />
 
@@ -671,7 +604,7 @@ function effChipLabel(list) {
           </template>
         </el-table-column>
 
-        <el-table-column label="子件" min-width="270">
+        <el-table-column label="子件" min-width="200">
           <template #default="{ row }">
             <span class="plm-mono">{{ row.partNumber }}</span>
             <span style="margin-left: 8px">{{ row.partName }}</span>
@@ -681,14 +614,15 @@ function effChipLabel(list) {
               type="info"
               effect="plain"
               style="margin-left: 6px"
+              title="这一行属于子件自己的 BOM，要改请点「下层」"
             >
-              子件自己的 BOM
+              只读
             </el-tag>
             <el-tag v-if="row.cycled" size="small" type="danger" style="margin-left: 6px">环</el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column label="引用版本" width="132">
+        <el-table-column label="引用版本" width="124">
           <template #default="{ row }">
             <!-- 根行就是"这棵树自己"，不存在"引用谁"。不给它显示锁定标签，
                  否则用户会以为本 BOM 被锁定到了某个版本 -->
@@ -705,21 +639,21 @@ function effChipLabel(list) {
           </template>
         </el-table-column>
 
-        <el-table-column label="用量" width="72" align="right">
+        <el-table-column label="用量" width="64" align="right">
           <template #default="{ row }">
             <span>{{ fmtQty(row.quantity) }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="unit" label="单位" width="66" />
+        <el-table-column prop="unit" label="单位" width="58" />
 
-        <el-table-column label="来源" width="72">
+        <el-table-column label="来源" width="68">
           <template #default="{ row }">
             <span class="plm-dim">{{ row.sourceType || '—' }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="属性" width="128">
+        <el-table-column label="属性" width="92">
           <template #default="{ row }">
             <el-tag v-if="row.optional" size="small" effect="plain" style="margin-right: 4px">可选</el-tag>
             <el-tag v-if="row.phantom" size="small" type="warning" effect="plain">虚拟</el-tag>
@@ -727,7 +661,7 @@ function effChipLabel(list) {
           </template>
         </el-table-column>
 
-        <el-table-column label="生效性" min-width="150">
+        <el-table-column label="生效性" min-width="116">
           <template #default="{ row }">
             <el-tooltip
               v-if="row.effectivity?.length"
@@ -756,7 +690,7 @@ function effChipLabel(list) {
           </template>
         </el-table-column>
 
-        <el-table-column label="替代" width="66">
+        <el-table-column label="替代" width="74">
           <template #default="{ row }">
             <a
               v-if="row.substituteCount"
@@ -777,9 +711,9 @@ function effChipLabel(list) {
           </template>
         </el-table-column>
 
-        <el-table-column prop="findNumber" label="查找号" width="90" show-overflow-tooltip />
+        <el-table-column prop="findNumber" label="查找号" width="76" show-overflow-tooltip />
 
-        <el-table-column label="操作" width="196" fixed="right">
+        <el-table-column label="操作" width="176" fixed="right" class-name="bom-ops">
           <template #default="{ row }">
             <template v-if="row.lineId == null">
               <el-button link size="small" @click="gotoWhereUsed(row)">反查</el-button>
@@ -798,15 +732,23 @@ function effChipLabel(list) {
                 </el-button>
               </el-tooltip>
               <el-button link size="small" :disabled="!canEdit" @click="editLine(row)">编辑</el-button>
-              <el-button link size="small" :disabled="!canEdit" @click="addLine(row.lineId)">插行</el-button>
               <el-button link size="small" @click="openChildBom(row)">下层</el-button>
-              <el-button link size="small" type="danger" :disabled="!canEdit" @click="deleteLine(row)">
-                删除
-              </el-button>
+              <el-dropdown trigger="click" @command="(c) => onRowMore(c, row)">
+                <el-button link size="small" aria-label="这一行的更多操作"><el-icon><MoreFilled /></el-icon></el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="insert" :disabled="!canEdit">在下方插入一行</el-dropdown-item>
+                    <el-dropdown-item command="used">反查被引用</el-dropdown-item>
+                    <el-dropdown-item command="delete" :disabled="!canEdit" divided>
+                      <span :class="{ 'plm-danger-text': canEdit }">删除这一行</span>
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
             </template>
             <template v-else>
               <!-- 深层行：只给下钻与反查。它的写入口在它自己的那棵树里 -->
-              <el-button link size="small" @click="openChildBom(row)">打开下层 BOM</el-button>
+              <el-button link size="small" @click="openChildBom(row)">下层</el-button>
               <el-button link size="small" @click="gotoWhereUsed(row)">反查</el-button>
             </template>
           </template>
@@ -823,6 +765,33 @@ function effChipLabel(list) {
           </div>
         </template>
       </el-table>
+    </div>
+
+    <!-- 快照信息 -->
+    <div v-if="snapshotInfo" class="plm-card bom-snap">
+      <div class="plm-card-body">
+        <div class="plm-toolbar" style="font-size: 12.5px">
+          <span class="plm-dim">快照：</span>
+          <template v-if="snapshotInfo.contentHash">
+            <el-tag v-if="snapshotInfo.stale" size="small" type="warning" effect="light">已过期</el-tag>
+            <el-tag v-else size="small" type="success" effect="plain">新鲜</el-tag>
+            <span class="plm-dim">节点 {{ snapshotInfo.nodeCount }} / 层深 {{ snapshotInfo.maxDepth }}</span>
+            <span class="plm-dim">生成于 {{ fmtTime(snapshotInfo.createdAt) }}</span>
+            <span class="plm-mono plm-dim" :title="snapshotInfo.contentHash">{{ snapshotInfo.contentHash.slice(0, 12) }}…</span>
+          </template>
+          <span v-else class="plm-dim">尚未发布过，打开时实时展开</span>
+          <el-tooltip placement="top" :show-after="200">
+            <template #content>
+              快照是发布那一刻的全量展开结果。已发布且快照新鲜时，打开 BOM 直接读快照；否则实时展开。
+              按生效性查看也走快照：先拿全量树，再按实时挂载的生效性裁剪。
+            </template>
+            <el-icon class="plm-dim" tabindex="0" aria-label="快照说明"><QuestionFilled /></el-icon>
+          </el-tooltip>
+        </div>
+        <div v-if="snapshotInfo.hint" class="plm-dim" style="margin-top: 6px; color: var(--plm-chg)">
+          {{ snapshotInfo.hint }}
+        </div>
+      </div>
     </div>
 
     <!-- 发布结果 -->
@@ -891,11 +860,18 @@ function effChipLabel(list) {
 </template>
 
 <style scoped>
-.plm-bom-eff {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--plm-border);
-}
+.plm-page :deep(.bom-ops .cell) { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.plm-page :deep(.bom-ops .el-button) { margin: 0; padding: 0; }
+.bom-ctl { margin-bottom: 12px; }
+.bom-row { padding: 10px 16px; }
+.bom-views { gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--plm-border); }
+.bom-views .el-button { height: 42px; margin: 0; padding: 0 12px; border-radius: 0; color: var(--plm-text-2); box-shadow: inset 0 -2px 0 transparent; }
+.bom-views .el-button.on { color: var(--plm-text-1); font-weight: 600; box-shadow: inset 0 -2px 0 var(--plm-primary); }
+.bom-views small { margin-left: 6px; font-size: 11px; font-weight: 400; color: var(--plm-text-3); }
+.bom-views small.rel { color: var(--plm-success); }
+.bom-more { margin-left: auto; padding-right: 8px; font-size: 12px; }
+.bom-snap { margin-top: 12px; }
+.bom-snap .plm-card-body { padding: 8px 16px; }
 .plm-help-link {
   color: var(--plm-primary);
   cursor: help;

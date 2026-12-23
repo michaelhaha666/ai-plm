@@ -2,60 +2,23 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/api'
 import { toastError } from '@/api/request'
 import { APP_NAME, APP_SUBTITLE } from '@/brand'
-import { MODULE_GROUPS, MODULE_STATUS, isPublicDemoRoute } from '@/modules/registry'
-import { useAiStatus } from '@/modules/aiStatus'
-import { useCapStatus } from '@/modules/capStatus'
+import { MODULE_STATUS } from '@/modules/registry'
+import { useNav } from '@/modules/nav'
+import { isDark, toggleTheme } from '@/modules/theme'
+import CommandPalette from './CommandPalette.vue'
 
 /**
- * 导航从 **modules/registry.js** 推导，不单独维护一份菜单数组。
- *
- * 这是有意的：菜单和路由分成两处写，是所有后台系统里最常见的"改了 A 忘了改 B"——
- * 加了页面但没加菜单（用户找不到入口），或删了页面但菜单还在（点进去白屏）。
- * 现在注册表 → 路由 → 菜单是一条链，只有链头要维护。
- *
- * 分组顺序也来自注册表（组的先后是有语义的：概览 → 产品 → 结构 → 文档 → … → 系统），
- * 不再靠 `GROUP_ORDER` 硬编码，也不再靠 `path.startsWith('config')` 兜底
- * —— 后者曾经把 5 个 BOM 页面整批归进「主数据」，不报错、只是归类错。
+ * 导航从 **modules/registry.js** 推导（经 modules/nav.js 过滤），不单独维护一份菜单数组：
+ * 注册表 → 路由 → 菜单是一条链，只有链头要维护。分组顺序也来自注册表。
  */
 const router = useRouter()
 const route = useRoute()
-const auth = useAuthStore()
-const ai = useAiStatus()
-const cap = useCapStatus()
+const noPerm = computed(() => !!route.meta.module?.perm && !auth.has(route.meta.module.perm))
+const { groups, ai, cap, auth } = useNav()
 
-/** 可用的模块状态：其余（PLANNED 已规划 / RESERVED 有意预留）在侧栏里弱化，不和可用模块抢视线 */
-const USABLE = new Set(['READY', 'PARTIAL'])
-
-/**
- * 侧栏分组：只保留有可见模块的组。
- * 组内可用模块排前面、规划中的排后面并弱化；一个可用模块都没有的组整组挪到底部「规划中」分区。
- * 分组本身不删、不改名（框架 E2E 按组名核对侧栏完整性）。
- */
-const groups = computed(() =>
-  MODULE_GROUPS.map((g) => {
-    const items = g.modules
-      // AI 入口跟能力开关走（AI-D6）：不生效就不出现在菜单里，而不是点进去才报"未启用"。
-      // 非 AI 模块同样有 capCode（打印控制 / 发放 / 成组替代 …）—— 此前只看 aiEntry，
-      // 于是"能力关了菜单还在、点进去才报错"对这些模块一样成立（docs/29 半成品清单 EXT 域）。
-      .filter((m) => !m.hidden && (!m.aiEntry || ai.isOn(m.aiEntry)) && cap.isOn(m.capCode))
-      .filter((m) => !auth.isPublicDemo || isPublicDemoRoute(m.path))
-      .map((m) => ({
-        key: m.key,
-        path: '/' + m.path.replace(/^\//, ''),
-        title: m.title,
-        icon: m.icon,
-        status: m.status,
-        usable: USABLE.has(m.status)
-      }))
-    // 稳定排序：可用在前，其余保持注册表里的先后
-    items.sort((a, b) => Number(b.usable) - Number(a.usable))
-    return { key: g.key, name: g.name, icon: g.icon, items, usable: items.some((i) => i.usable) }
-  }).filter((g) => g.items.length > 0)
-)
 const usableGroups = computed(() => groups.value.filter((g) => g.usable))
 const plannedGroups = computed(() => groups.value.filter((g) => !g.usable))
 
@@ -64,6 +27,11 @@ const plannedGroups = computed(() => groups.value.filter((g) => !g.usable))
  * localStorage 可能不可用（隐私模式），读写都兜住。
  */
 const COLLAPSE_KEY = 'plm.sidebar.collapsed'
+const narrow = window.matchMedia('(max-width: 860px)')
+const isMobile = ref(narrow.matches)
+narrow.addEventListener('change', (e) => { isMobile.value = e.matches })
+const mobileOpen = ref(false)
+
 function initialCollapsed() {
   try {
     const v = localStorage.getItem(COLLAPSE_KEY)
@@ -71,36 +39,48 @@ function initialCollapsed() {
   } catch {
     /* 忽略 */
   }
-  return typeof window !== 'undefined' && window.innerWidth < 1200
+  return window.innerWidth < 1200
 }
-const collapsed = ref(initialCollapsed())
+const wantCollapsed = ref(initialCollapsed())
+/** 手机上是抽屉，永远展开成完整菜单 */
+const collapsed = computed(() => wantCollapsed.value && !isMobile.value)
 function toggleCollapsed() {
-  collapsed.value = !collapsed.value
+  if (isMobile.value) {
+    mobileOpen.value = false
+    return
+  }
+  wantCollapsed.value = !wantCollapsed.value
   try {
-    localStorage.setItem(COLLAPSE_KEY, collapsed.value ? '1' : '0')
+    localStorage.setItem(COLLAPSE_KEY, wantCollapsed.value ? '1' : '0')
   } catch {
     /* 忽略 */
   }
 }
+watch(() => route.path, () => { mobileOpen.value = false })
 
 /** 详情页高亮它所属的列表项，否则侧栏会"什么都不亮" */
 const activePath = computed(() => route.meta?.activeMenu || route.path)
 
-/** 当前路由落在哪个组 —— 该组必须始终展开，否则用户看不到自己在哪 */
-const activeGroupKey = computed(() => {
-  const g = groups.value.find((g) => g.items.some((i) => i.path === activePath.value))
-  return g?.key
+/** 当前路由落在哪个组 —— 该组始终展开，否则用户看不到自己在哪 */
+const activeGroup = computed(() => groups.value.find((g) => g.items.some((i) => i.path === activePath.value)))
+const activeGroupKey = computed(() => activeGroup.value?.key)
+
+/** 面包屑：组 / 列表页 / 详情。单模块同名组（概览）只显示一段 */
+const crumbs = computed(() => {
+  const out = []
+  const g = activeGroup.value
+  const parent = g?.items.find((i) => i.path === activePath.value)
+  if (g && parent && g.name !== parent.title) out.push({ text: g.name })
+  if (parent && parent.path !== route.path) out.push({ text: parent.title, to: parent.path })
+  out.push({ text: route.meta?.title || APP_NAME })
+  return out
 })
 
 /**
- * 折叠状态。
+ * 折叠状态：只记用户**手动**展开的组。
  *
- * 为什么必须能折叠：一个完整 PLM 是 11 组 / 60 项，全展开的侧栏有上千像素高，
- * 滚动找一项比折叠后点击慢得多。默认只展开**当前所在组** ——
- * 这样"我在哪"永远可见，同时首屏不会被 60 项淹没。
- *
- * 用普通对象而不是 Set：Set 的响应式虽然能用，但调试时打印出来不直观，
- * 而这个状态出问题时（比如某组永远展不开）恰恰要靠肉眼核对。
+ * 当前所在组自动展开、离开后自动收回 —— 以前走过的组会一直开着，
+ * 逛几个页面之后侧栏就堆成上千像素，"我在哪"反而要滚动去找。
  */
 const openMap = ref({})
 
@@ -114,17 +94,15 @@ function toggle(key) {
   openMap.value = { ...openMap.value, [key]: !openMap.value[key] }
 }
 
-// 切换路由时把新进入的组展开（其它组保持用户手动设的状态）
-watch(activeGroupKey, (k) => {
-  if (k && openMap.value[k] === undefined) openMap.value = { ...openMap.value, [k]: true }
-})
+const paletteOpen = ref(false)
+const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
+const initial = computed(() => (auth.displayName || '?').trim().slice(0, 1).toUpperCase())
 
-/** 状态小圆点：让"这个模块到哪一步了"在侧栏就能一眼看出来 */
+/** 状态小圆点：只标没做完的。已可用的不标 —— 满栏绿点等于没有信息 */
 const DOT = {
-  READY: 'var(--plm-add)',
   PARTIAL: 'var(--plm-chg)',
   PLANNED: 'var(--plm-text-3)',
-  RESERVED: '#c3c9d6'
+  RESERVED: 'var(--plm-text-4)'
 }
 
 const dotTitle = (s) => (MODULE_STATUS[s] || {}).hint || s
@@ -162,15 +140,6 @@ async function submitPassword() {
   }
 }
 
-/** 顶栏"问 AI"：只在一句话检索可用时出现；回车带着问题去检索页 */
-const askText = ref('')
-function askAi() {
-  const q = askText.value.trim()
-  if (!q) return
-  askText.value = ''
-  router.push({ path: '/ai/search', query: { q } })
-}
-
 onMounted(() => {
   ai.load()
   cap.load()
@@ -197,13 +166,16 @@ async function confirmLogout() {
 
 <template>
   <div class="plm-layout">
-    <!-- 侧栏 -->
-    <aside class="plm-side" :class="{ 'plm-side--collapsed': collapsed }" aria-label="主导航">
+    <aside class="plm-side" :class="{ 'plm-side--collapsed': collapsed, 'plm-side--mobile-open': mobileOpen }" aria-label="主导航">
       <div class="plm-side-brand">
-        <span v-if="!collapsed">
-          {{ APP_NAME }}
-          <small>{{ APP_SUBTITLE }}</small>
-        </span>
+        <template v-if="!collapsed">
+          <!-- 标志：法兰端面视图。和登录页的图纸是同一个零件 -->
+          <svg class="plm-side-logo" viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true">
+            <circle cx="16" cy="16" r="13" stroke-width="2.4" /><circle cx="16" cy="16" r="5" stroke-width="2.4" />
+            <g fill="currentColor" stroke="none"><circle cx="16" cy="7" r="1.7" /><circle cx="16" cy="25" r="1.7" /><circle cx="7" cy="16" r="1.7" /><circle cx="25" cy="16" r="1.7" /></g>
+          </svg>
+          <span>{{ APP_NAME }}<small>{{ APP_SUBTITLE }}</small></span>
+        </template>
         <button type="button" class="plm-side-toggle" :aria-label="collapsed ? '展开侧栏' : '收起侧栏'"
                 :title="collapsed ? '展开侧栏' : '收起侧栏'" @click="toggleCollapsed">
           <el-icon :size="16"><component :is="collapsed ? 'Expand' : 'Fold'" /></el-icon>
@@ -212,18 +184,15 @@ async function confirmLogout() {
 
       <!-- 收起态：只列可用模块的图标（规划中的不占这条窄轨） -->
       <nav v-if="collapsed" class="plm-side-nav plm-side-nav--rail">
-        <template v-for="group in usableGroups" :key="group.key">
-          <router-link
-            v-for="item in group.items.filter((i) => i.usable)"
-            :key="item.path"
-            :to="item.path"
-            class="plm-side-item"
-            :class="{ 'router-link-active': activePath === item.path }"
-            :title="item.title"
-            :aria-label="item.title"
-          >
-            <el-icon :size="16"><component :is="item.icon" /></el-icon>
-          </router-link>
+        <template v-for="(group, gi) in usableGroups" :key="group.key">
+          <div v-if="gi" class="plm-side-railsep" aria-hidden="true"></div>
+          <el-tooltip v-for="item in group.items.filter((i) => i.usable)" :key="item.path" :content="item.title"
+                      placement="right" :show-after="150" :hide-after="0">
+            <router-link :to="item.path" class="plm-side-item" :class="{ 'router-link-active': activePath === item.path }"
+                         :aria-label="item.title">
+              <el-icon :size="17"><component :is="item.icon" /></el-icon>
+            </router-link>
+          </el-tooltip>
         </template>
       </nav>
 
@@ -231,73 +200,87 @@ async function confirmLogout() {
         <template v-for="(section, si) in [usableGroups, plannedGroups]" :key="si">
           <div v-if="si === 1 && section.length" class="plm-side-section">规划中</div>
           <template v-for="group in section" :key="group.key">
-            <!-- 单模块且同名（如「概览」）不显示组头，避免"一个标题下面一项"的空壳感 -->
-            <div
-              v-if="!(group.items.length === 1 && group.items[0].title === group.name)"
-              class="plm-side-group"
-              :class="{ 'plm-side-group--open': isOpen(group.key), 'plm-side-group--planned': !group.usable }"
-              role="button"
-              tabindex="0"
-              :aria-expanded="isOpen(group.key)"
-              @click="toggle(group.key)"
-              @keydown.enter.prevent="toggle(group.key)"
-              @keydown.space.prevent="toggle(group.key)"
-            >
-              <el-icon :size="12" class="plm-side-caret">
-                <ArrowRight />
-              </el-icon>
-              <span>{{ group.name }}</span>
-              <span v-if="!isOpen(group.key)" class="plm-side-gcount">{{ group.items.length }}</span>
-            </div>
-
-            <template v-if="isOpen(group.key)">
-              <router-link
-                v-for="item in group.items"
-                :key="item.path"
-                :to="item.path"
-                class="plm-side-item"
-                :class="{ 'router-link-active': activePath === item.path, 'plm-side-item--planned': !item.usable }"
+            <!-- 单模块且同名（如「概览」）：不显示组头，这一项直接按一级排 -->
+            <router-link v-if="group.items.length === 1 && group.items[0].title === group.name" :to="group.items[0].path"
+                         class="plm-side-item plm-side-item--top"
+                         :class="{ 'router-link-active': activePath === group.items[0].path }">
+              <el-icon :size="16"><component :is="group.icon" /></el-icon>
+              <span class="plm-side-label">{{ group.name }}</span>
+            </router-link>
+            <template v-else>
+              <div
+                class="plm-side-group"
+                :class="{ 'plm-side-group--open': isOpen(group.key), 'plm-side-group--planned': !group.usable, 'plm-side-group--current': group.key === activeGroupKey }"
+                role="button"
+                tabindex="0"
+                :aria-expanded="isOpen(group.key)"
+                @click="toggle(group.key)"
+                @keydown.enter.prevent="toggle(group.key)"
+                @keydown.space.prevent="toggle(group.key)"
               >
-                <el-icon :size="15"><component :is="item.icon" /></el-icon>
-                <span class="plm-side-label">{{ item.title }}</span>
-                <i
-                  class="plm-side-dot"
-                  :style="{ background: DOT[item.status] || DOT.PLANNED }"
-                  :title="dotTitle(item.status)"
-                ></i>
-              </router-link>
+                <el-icon :size="16"><component :is="group.icon" /></el-icon>
+                <span>{{ group.name }}</span>
+                <span v-if="!isOpen(group.key)" class="plm-side-gcount">{{ group.items.length }}</span>
+                <el-icon :size="12" class="plm-side-caret"><ArrowRight /></el-icon>
+              </div>
+
+              <template v-if="isOpen(group.key)">
+                <router-link
+                  v-for="item in group.items"
+                  :key="item.path"
+                  :to="item.path"
+                  class="plm-side-item"
+                  :class="{ 'router-link-active': activePath === item.path, 'plm-side-item--planned': !item.usable }"
+                >
+                  <span class="plm-side-label">{{ item.title }}</span>
+                  <i v-if="DOT[item.status]" class="plm-side-dot" :style="{ background: DOT[item.status] }"
+                     :title="dotTitle(item.status)"></i>
+                </router-link>
+              </template>
             </template>
           </template>
         </template>
       </nav>
     </aside>
+    <div class="plm-side-mask" @click="mobileOpen = false"></div>
 
     <!-- 主区 -->
     <div class="plm-main">
       <header class="plm-topbar">
-        <el-input v-if="!auth.isPublicDemo && ai.isOn('search')" v-model="askText" size="small" clearable
-                  placeholder="问 AI：如 减速机总成由哪些零件组成？" style="width: 320px; margin-right: auto"
-                  data-test="ask-ai" @keyup.enter="askAi">
-          <template #prefix><el-icon><MagicStick /></el-icon></template>
-        </el-input>
-        <span v-if="auth.orgName" class="plm-topbar-user" style="color: var(--plm-text-3)">
-          {{ auth.orgName }}
-        </span>
-        <span class="plm-topbar-user">
-          <strong>{{ auth.displayName }}</strong>
-          <span v-if="auth.roleNames.length" style="color: var(--plm-text-3)">
-            （{{ auth.roleNames.join(' / ') }}）
-          </span>
-        </span>
+        <button type="button" class="plm-icon-btn plm-side-burger" aria-label="打开菜单" @click="mobileOpen = true">
+          <el-icon :size="18"><Menu /></el-icon>
+        </button>
+        <nav class="plm-crumb" aria-label="当前位置">
+          <template v-for="(c, i) in crumbs" :key="i">
+            <i v-if="i" aria-hidden="true">/</i>
+            <b v-if="i === crumbs.length - 1" aria-current="page">{{ c.text }}</b>
+            <span v-else><router-link v-if="c.to" class="plm-crumb-link" :to="c.to">{{ c.text }}</router-link><template v-else>{{ c.text }}</template></span>
+          </template>
+        </nav>
 
-        <el-dropdown trigger="click">
-          <span class="plm-topbar-user" style="cursor: pointer">
-            账号 <el-icon :size="12"><ArrowDown /></el-icon>
-          </span>
+        <button type="button" class="plm-search-trigger" data-test="ask-ai" aria-label="全局搜索" @click="paletteOpen = true">
+          <el-icon :size="15"><Search /></el-icon>
+          <span>{{ !auth.isPublicDemo && ai.isOn('search') ? '搜索，或直接问 AI' : '搜索页面、物料、BOM' }}</span>
+          <kbd class="plm-kbd">{{ shortcut }}</kbd>
+        </button>
+        <button type="button" class="plm-icon-btn" :aria-label="isDark ? '切换到浅色' : '切换到深色'"
+                :title="isDark ? '切换到浅色' : '切换到深色'" data-test="theme-toggle" @click="toggleTheme">
+          <el-icon :size="17"><component :is="isDark ? 'Sunny' : 'Moon'" /></el-icon>
+        </button>
+        <el-dropdown trigger="click" placement="bottom-end">
+          <button type="button" class="plm-user-btn" aria-label="账号菜单">
+            <span class="plm-avatar" aria-hidden="true">{{ initial }}</span>
+            <span class="plm-user-name">{{ auth.displayName }}</span>
+            <el-icon :size="12"><ArrowDown /></el-icon>
+          </button>
           <template #dropdown>
+            <div class="plm-user-card">
+              <strong>{{ auth.displayName }}</strong>
+              <span>{{ [auth.orgName, auth.roleNames.join(' / ')].filter(Boolean).join(' · ') }}</span>
+            </div>
             <el-dropdown-menu>
               <el-dropdown-item v-if="!auth.isPublicDemo" @click="openPasswordDialog">修改口令</el-dropdown-item>
-              <el-dropdown-item divided @click="confirmLogout">退出登录</el-dropdown-item>
+              <el-dropdown-item @click="confirmLogout">退出登录</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -313,10 +296,17 @@ async function confirmLogout() {
               加上 key 之后，换模块必然重建组件，"忘记写 watch"这类问题
               从"偶发"变成"不可能"。
           -->
-          <component :is="Component" :key="route.path" />
+          <!-- 直接敲地址或点旧书签进来的无权限页：说清楚要什么权限、找谁，不去请求接口 -->
+          <div v-if="noPerm" class="plm-page" data-test="no-perm">
+            <EmptyState :title="`你没有「${route.meta.title}」的访问权限`" hint="这一页只对有权限管理职责的角色开放，需要的话请联系系统管理员。" />
+            <div style="text-align: center"><el-button type="primary" @click="router.push('/overview')">回到概览</el-button></div>
+          </div>
+          <component :is="Component" v-else :key="route.path" />
         </router-view>
       </main>
     </div>
+
+    <CommandPalette v-model="paletteOpen" />
 
     <!-- 改口令 -->
     <el-dialog v-model="pwdVisible" title="修改口令" width="420px" append-to-body>
@@ -340,3 +330,8 @@ async function confirmLogout() {
     </el-dialog>
   </div>
 </template>
+
+<style scoped>
+.plm-crumb-link { color: inherit; text-decoration: none; }
+.plm-crumb-link:hover { color: var(--plm-primary); }
+</style>

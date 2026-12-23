@@ -28,6 +28,12 @@ const CHIPS = [
   ['myCheckouts', '我的检出', ''],
   ['toAcknowledge', '待签收副本', '']
 ]
+/** 每个计数都能点进去处理，不只是告诉你有几条 */
+const LINK = {
+  overdue: '/change', toApprove: '/change', dueSoon: '/change', myChanges: '/change', countersignPending: '/change',
+  overdueTasks: '/project/tasks', dueSoonTasks: '/project/tasks', myTasks: '/project/tasks',
+  myCheckouts: '/parts', toAcknowledge: '/doc/distribution', ai1: '/ai/review', ai2: '/ai/review'
+}
 const chips = computed(() => {
   const f = data.value?.facts || {}
   const out = CHIPS.filter(([k]) => (f[k] || []).length).map(([k, label, type]) => ({ k, label, type: type || undefined, n: f[k + 'Total'] || f[k].length }))
@@ -55,9 +61,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div v-if="ai.isOn('briefing')" class="plm-card" style="margin-bottom: 14px" data-test="ai-briefing">
+  <div v-if="ai.isOn('briefing')" class="plm-card" data-test="ai-briefing">
     <div class="plm-card-head">
-      <h3 class="plm-card-title"><el-icon style="margin-right: 4px"><MagicStick /></el-icon>今日简报</h3>
+      <h3 class="plm-card-title"><el-icon class="bf-ai"><MagicStick /></el-icon>今日简报</h3>
       <div>
         <span v-if="data" class="plm-dim" style="font-size: 12px; margin-right: 8px">
           {{ data.date }} ·
@@ -72,16 +78,27 @@ onMounted(async () => {
       <el-alert v-if="error" type="error" :title="error" :closable="false" show-icon />
       <template v-if="data">
         <el-alert v-if="data.degraded" type="warning" :closable="false" show-icon :title="data.degradeReason" style="margin-bottom: 8px" />
-        <div style="font-size: 13px; line-height: 1.8"><AiCitedText :text="data.text" :citations="data.citations || []" /></div>
-        <div v-if="chips.length" style="margin-top: 8px">
-          <el-tag v-for="c in chips" :key="c.k" size="small" :type="c.type" effect="plain" style="margin: 0 6px 4px 0">
-            {{ c.label }} {{ c.n }}
-          </el-tag>
+        <div class="bf-text"><AiCitedText :text="data.text" :citations="data.citations || []" /></div>
+        <div v-if="chips.length" class="bf-chips">
+          <router-link v-for="c in chips" :key="c.k" :to="LINK[c.k] || '/overview'" :class="c.type && 'is-' + c.type">
+            <b>{{ c.n }}</b>{{ c.label }}
+          </router-link>
         </div>
-        <div v-if="(data.blockedCodes || []).length" style="color: #f56c6c; font-size: 12px; margin-top: 4px">
+        <div v-if="(data.blockedCodes || []).length" style="color: var(--plm-danger); font-size: 12px; margin-top: 4px">
           已拦截不在待办事实里的编码：{{ data.blockedCodes.join('、') }}
         </div>
       </template>
     </div>
   </div>
 </template>
+
+<style scoped>
+.bf-ai { margin-right: 6px; color: var(--plm-ai); vertical-align: -2px; }
+.bf-text { font-size: 14px; line-height: 1.8; max-width: 72ch; }
+.bf-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.bf-chips a { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border: 1px solid var(--plm-border); border-radius: 8px; color: var(--plm-text-2); text-decoration: none; font-size: 13px; }
+.bf-chips a:hover { border-color: var(--plm-primary); }
+.bf-chips b { font-size: 16px; color: var(--plm-text-1); font-variant-numeric: tabular-nums; }
+.bf-chips .is-danger b { color: var(--plm-danger); }
+.bf-chips .is-warning b { color: var(--plm-warning); }
+</style>

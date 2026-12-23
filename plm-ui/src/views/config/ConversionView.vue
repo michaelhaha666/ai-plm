@@ -154,7 +154,7 @@ onMounted(load)
       <div>
         <h2 class="plm-page-title">转换器与任务</h2>
         <PlmPageDesc>
-          文件转预览产物是异步的。★ 队列坏掉的形态是"什么都不报错" ——
+          文件转预览产物是异步的。队列坏掉的形态是"什么都不报错" ——
           所以这一页把「积压条数」和「最早一条等了多久」放在最上面。
         </PlmPageDesc>
       </div>
@@ -236,16 +236,16 @@ onMounted(load)
 <style scoped>
 .page { padding: 16px; }
 .page__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.muted { color: #909399; font-size: 12px; }
+.muted { color: var(--plm-text-3); font-size: 12px; }
 .cards { margin: 12px 0; }
-.card { border: 1px solid #ebeef5; border-radius: 6px; padding: 12px; text-align: center; }
+.card { border: 1px solid var(--plm-border); border-radius: 6px; padding: 12px; text-align: center; }
 .card .n { font-size: 22px; font-weight: 600; }
-.card .n.ok { color: #67c23a; }
-.card .n.bad { color: #f56c6c; }
-.card .muted-n { color: #909399; }
-.card--stuck { border-color: #f56c6c; background: #fef0f0; }
-.card .t { color: #909399; font-size: 12px; margin-top: 4px; }
-.toolbar { display: flex; gap: 10px; align-items: center; margin: 12px 0; flex-wrap: wrap; }
-.bad-text { color: #f56c6c; font-size: 12px; }
+.card .n.ok { color: var(--plm-success); }
+.card .n.bad { color: var(--plm-danger); }
+.card .muted-n { color: var(--plm-text-3); }
+.card--stuck { border-color: var(--plm-danger); background: var(--plm-danger-bg); }
+.card .t { color: var(--plm-text-3); font-size: 12px; margin-top: 4px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0; flex-wrap: wrap; }
+.bad-text { color: var(--plm-danger); font-size: 12px; }
 .mb12 { margin-bottom: 12px; }
 </style>

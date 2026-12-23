@@ -279,7 +279,7 @@ onMounted(() => {
 <style scoped>
 .page { padding: 16px; }
 .page__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.muted { color: #909399; font-size: 12px; }
+.muted { color: var(--plm-text-3); font-size: 12px; }
 .mb12 { margin-bottom: 12px; }
 .mt12 { margin-top: 12px; }
 </style>

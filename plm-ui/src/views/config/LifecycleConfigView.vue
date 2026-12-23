@@ -484,7 +484,7 @@ onMounted(loadTemplates)
 
 <style scoped>
 .plm-lc-item { padding: 9px 12px; border-radius: var(--plm-radius-sm); cursor: pointer; transition: background 0.12s; }
-.plm-lc-item:hover { background: #f6f7f9; }
+.plm-lc-item:hover { background: var(--plm-bg-subtle); }
 .plm-lc-item--active { background: var(--plm-primary-soft); }
 .plm-lc-name { font-size: 13px; color: var(--plm-text-1); }
 .plm-lc-code { margin-top: 2px; font-size: 11.5px; color: var(--plm-text-3); }

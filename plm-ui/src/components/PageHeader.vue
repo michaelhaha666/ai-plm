@@ -113,24 +113,37 @@ const showHelp = ref(props.helpOpen)
   outline: 2px solid var(--plm-primary);
   outline-offset: 2px;
 }
+/* 标题栏：像图纸右下角那样分格，每格一个事实。详情页一眼核对"这是哪一版的哪颗件" */
 .plm-ph-meta {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: var(--plm-space-1) var(--plm-space-4);
-  margin-top: var(--plm-space-2);
-  color: var(--plm-text-3);
-  font-size: var(--plm-fs-aux);
+  margin-top: var(--plm-space-3);
+  border: 1px solid var(--plm-border-strong);
+  border-radius: var(--plm-radius-sm);
+  background: var(--plm-bg-card);
+  color: var(--plm-text-2);
+  font-size: var(--plm-fs-body);
+  overflow: hidden;
 }
+.plm-ph-meta > :deep(*) {
+  padding: 6px 14px;
+  margin: 0 0 -1px -1px;
+  border-left: 1px solid var(--plm-border);
+  border-bottom: 1px solid var(--plm-border);
+}
+.plm-ph-meta :deep(b) { font-weight: 600; color: var(--plm-text-1); }
 .plm-ph-help {
   margin-top: var(--plm-space-3);
   padding: var(--plm-space-3) var(--plm-space-4);
   max-width: 820px;
-  border-left: 3px solid var(--plm-border-strong);
+  border-radius: var(--plm-radius-sm);
   background: var(--plm-neutral-bg);
   color: var(--plm-text-2);
   font-size: var(--plm-fs-aux);
   line-height: 1.7;
 }
+.plm-ph-actions :deep(.el-button + .el-button) { margin-left: 0; }
+.plm-ph-titleline :deep(.plm-page-title .plm-mono) { font-size: .92em; font-weight: 600; margin-right: 4px; }
 .plm-ph-actions {
   display: flex;
   align-items: center;

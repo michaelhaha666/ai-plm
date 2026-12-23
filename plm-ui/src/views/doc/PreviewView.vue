@@ -125,7 +125,7 @@ onBeforeUnmount(release)
       <div>
         <h2 class="plm-page-title">在线预览</h2>
         <PlmPageDesc>
-          预览内容由后端按**密级与策略**决定是否叠加水印后下发，页面不做任何前端叠加
+          预览内容由后端按<b>密级与策略</b>决定是否叠加水印后下发，页面不做任何前端叠加
           —— 前端叠的那层在另存、截屏、转发时全都绕得过去。
         </PlmPageDesc>
       </div>
@@ -174,11 +174,11 @@ onBeforeUnmount(release)
 <style scoped>
 .page { padding: 16px; }
 .page__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-.muted { color: #909399; font-size: 12px; }
-.toolbar { display: flex; gap: 12px; align-items: center; margin: 12px 0; }
-.viewer { border: 1px solid #ebeef5; border-radius: 6px; height: 62vh; overflow: hidden; }
+.muted { color: var(--plm-text-3); font-size: 12px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
+.viewer { border: 1px solid var(--plm-border); border-radius: 6px; height: 62vh; overflow: hidden; }
 .frame { width: 100%; height: 100%; border: 0; }
 .empty { height: 100%; display: flex; align-items: center; justify-content: center; }
-.wm { color: #e6a23c; }
+.wm { color: var(--plm-warning); }
 .mb12 { margin-bottom: 12px; }
 </style>
