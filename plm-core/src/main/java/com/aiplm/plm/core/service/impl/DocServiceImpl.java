@@ -57,6 +57,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -71,6 +72,7 @@ import java.util.stream.Collectors;
 
 import static com.aiplm.plm.core.service.AuditService.kv;
 
+/** Documents: create, check out, check in, release, revise, and links to parts and other documents. */
 @Service
 public class DocServiceImpl implements DocService {
 
@@ -307,10 +309,12 @@ public class DocServiceImpl implements DocService {
         }
     }
 
+    /** Creates a document with its first revision and iteration in one transaction. */
     private Doc doCreate(CreateDocCmd cmd) {
         long tenantId = TenantContext.get();
         long userId = UserContext.get();
-        long bits = aclService.containerPermBits(userId);
+        long bits = cmd.folderId() == null ? aclService.containerPermBits(userId)
+                : aclService.resolvePermBits(userId, AclTargets.FOLDER, cmd.folderId());
         if (!PermBits.has(bits, PermBits.CREATE)) {
             throw BizException.of(ErrorCode.ACL_DENIED,
                     "没有新建文档的权限（需要 CREATE，当前 " + PermBits.describe(bits) + "）");
@@ -698,6 +702,7 @@ public class DocServiceImpl implements DocService {
         }
     }
 
+    /** Links a document to the latest revision of a part; linking the same pair twice is rejected. */
     private DocPartLink doLink(Doc doc, Long partId, String linkType) {
         long tenantId = TenantContext.get();
         long userId = UserContext.get();
@@ -793,6 +798,7 @@ public class DocServiceImpl implements DocService {
      * 且中途失败时会留下一个"关联全没了"的中间态。
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public BatchLinkResult linkParts(Long docId, List<Long> partIds, String linkType) {
         try (var scope = auditService.scope()) {
             long tenantId = TenantContext.get();
@@ -940,6 +946,7 @@ public class DocServiceImpl implements DocService {
         }
     }
 
+    /** Converts document references with batch lookups. */
     private List<RefLinkVO> toRefVOs(List<DocRefLink> rows) {
         if (rows.isEmpty()) {
             return List.of();
@@ -967,10 +974,10 @@ public class DocServiceImpl implements DocService {
     @Override
     public List<FolderVO> folders() {
         long tenantId = TenantContext.get();
-        aclService.requireDomainPerm(UserContext.get(), AclTargets.FOLDER, PermBits.READ);
         List<Folder> rows = folderMapper.selectList(Wrappers.<Folder>lambdaQuery()
                 .eq(Folder::getTenantId, tenantId).eq(Folder::getDeletedAt, 0L)
                 .orderByAsc(Folder::getSortOrder).orderByAsc(Folder::getId));
+        rows = visibleFolders(rows);
         Map<Long, Long> counts = new HashMap<>();
         docMapper.selectMaps(Wrappers.<Doc>query()
                         .select("folder_id AS fid", "COUNT(*) AS cnt")
@@ -981,13 +988,36 @@ public class DocServiceImpl implements DocService {
                 f.getSortOrder(), counts.getOrDefault(f.getId(), 0L))).toList();
     }
 
+    /**
+     * Folders the user may read. Without a tenant-wide right these are the granted folders, plus the ones
+     * above them so that the tree stays connected.
+     */
+    private List<Folder> visibleFolders(List<Folder> all) {
+        long userId = UserContext.get();
+        if (PermBits.has(aclService.containerPermBits(userId), PermBits.READ)) {
+            return all;
+        }
+        Set<Long> visible = new HashSet<>(aclService.grantedTargetIds(userId, AclTargets.FOLDER, PermBits.READ));
+        if (visible.isEmpty()) {
+            aclService.requireDomainPerm(userId, AclTargets.FOLDER, PermBits.READ);
+        }
+        Map<Long, Long> parents = new HashMap<>();
+        all.forEach(f -> parents.put(f.getId(), f.getParentId()));
+        for (Long id : List.copyOf(visible)) {
+            for (Long up = parents.get(id); up != null && visible.add(up); up = parents.get(up)) {
+                // adding is the work
+            }
+        }
+        return all.stream().filter(f -> visible.contains(f.getId())).toList();
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public FolderVO renameFolder(Long folderId, String name) {
         try (var scope = auditService.scope()) {
             long tenantId = TenantContext.get();
             long userId = UserContext.get();
-            aclService.requireDomainPerm(userId, AclTargets.FOLDER, PermBits.UPDATE);
+            aclService.require(userId, AclTargets.FOLDER, folderId, PermBits.UPDATE);
             Folder f = requireFolderEntity(folderId, tenantId);
             requireMutable(f);
             if (!StringUtils.hasText(name)) {
@@ -1019,7 +1049,7 @@ public class DocServiceImpl implements DocService {
         try (var scope = auditService.scope()) {
             long tenantId = TenantContext.get();
             long userId = UserContext.get();
-            aclService.requireDomainPerm(userId, AclTargets.FOLDER, PermBits.UPDATE);
+            aclService.require(userId, AclTargets.FOLDER, folderId, PermBits.UPDATE);
             Folder f = requireFolderEntity(folderId, tenantId);
             requireMutable(f);
 
@@ -1050,6 +1080,8 @@ public class DocServiceImpl implements DocService {
                 }
             }
 
+            // Subfolders inherit rights, so putting a tree somewhere is as much as creating it there.
+            aclService.require(userId, AclTargets.FOLDER, parentId == null ? 0L : parentId, PermBits.CREATE);
             Long oldParent = f.getParentId();
             f.setParentId(parentId);
             f.setUpdatedBy(userId);
@@ -1067,7 +1099,7 @@ public class DocServiceImpl implements DocService {
         try (var scope = auditService.scope()) {
             long tenantId = TenantContext.get();
             long userId = UserContext.get();
-            aclService.requireDomainPerm(userId, AclTargets.FOLDER, PermBits.DELETE);
+            aclService.require(userId, AclTargets.FOLDER, folderId, PermBits.DELETE);
             Folder f = requireFolderEntity(folderId, tenantId);
             requireMutable(f);
 
@@ -1110,7 +1142,7 @@ public class DocServiceImpl implements DocService {
         try (var scope = auditService.scope()) {
             long tenantId = TenantContext.get();
             long userId = UserContext.get();
-            aclService.requireDomainPerm(userId, AclTargets.FOLDER, PermBits.CREATE);
+            aclService.require(userId, AclTargets.FOLDER, parentId == null ? 0L : parentId, PermBits.CREATE);
             if (!StringUtils.hasText(name)) {
                 throw BizException.of(ErrorCode.PARAM_INVALID, "目录名称不能为空");
             }
@@ -1548,6 +1580,7 @@ public class DocServiceImpl implements DocService {
         return out;
     }
 
+    /** Converts part links with batch lookups. */
     private List<LinkVO> toLinkVOs(List<DocPartLink> links) {
         if (links.isEmpty()) {
             return List.of();

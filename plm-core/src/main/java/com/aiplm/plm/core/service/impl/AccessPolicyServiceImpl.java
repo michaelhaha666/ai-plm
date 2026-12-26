@@ -1,5 +1,8 @@
 package com.aiplm.plm.core.service.impl;
 
+import com.aiplm.plm.common.constant.PermBits;
+import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.service.AclService;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.aiplm.plm.common.constant.TenantContext;
 import com.aiplm.plm.common.constant.UserContext;
@@ -31,6 +34,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * Stores access policies and evaluates them: matching conditions are merged into one decision,
+ * in priority order.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -43,6 +50,7 @@ public class AccessPolicyServiceImpl implements AccessPolicyService {
     private final MdAccessPolicyMapper policyMapper;
     private final CapabilityService capabilityService;
     private final PluginRegistry pluginRegistry;
+    private final AclService aclService;
     private final ObjectMapper json = new ObjectMapper();
 
     // ------------------------------------------------------------------
@@ -66,9 +74,18 @@ public class AccessPolicyServiceImpl implements AccessPolicyService {
         return toVO(require(id));
     }
 
+    /**
+     * Policies decide document classification, watermarking and print approval, so changing one is a
+     * security-administration action. Evaluation stays open because every document read needs it.
+     */
+    private void requireManage() {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.MANAGE_PERM);
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PolicyVO save(SavePolicyCmd cmd) {
+        requireManage();
         long tenantId = TenantContext.get();
         assertJson(cmd.conditionJson(), ErrorCode.POLICY_CONDITION_INVALID, "condition_json");
         assertJson(cmd.actionJson(), ErrorCode.PARAM_INVALID, "action_json");
@@ -99,6 +116,7 @@ public class AccessPolicyServiceImpl implements AccessPolicyService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PolicyVO update(Long id, SavePolicyCmd cmd) {
+        requireManage();
         MdAccessPolicy e = require(id);
         assertJson(cmd.conditionJson(), ErrorCode.POLICY_CONDITION_INVALID, "condition_json");
         applyFields(e, cmd);
@@ -109,6 +127,7 @@ public class AccessPolicyServiceImpl implements AccessPolicyService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
+        requireManage();
         MdAccessPolicy e = require(id);
         policyMapper.update(null, Wrappers.<MdAccessPolicy>lambdaUpdate()
                 .eq(MdAccessPolicy::getId, e.getId())
@@ -120,6 +139,7 @@ public class AccessPolicyServiceImpl implements AccessPolicyService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PolicyVO setEnabled(Long id, boolean enabled) {
+        requireManage();
         MdAccessPolicy e = require(id);
         e.setEnabled(enabled);
         e.setUpdatedBy(UserContext.get());
@@ -319,6 +339,7 @@ public class AccessPolicyServiceImpl implements AccessPolicyService {
         return false;
     }
 
+    /** Normalises a condition value (scalar, collection or array) to a set of strings. */
     private Set<String> flatten(Object v) {
         Set<String> out = new LinkedHashSet<>();
         if (v == null) {

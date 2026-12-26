@@ -42,6 +42,7 @@ import java.util.stream.Collectors;
 
 import static com.aiplm.plm.core.service.AuditService.kv;
 
+/** Administration of organisations, users, roles and permissions. */
 @Service
 @RequiredArgsConstructor
 public class SystemAdminServiceImpl implements SystemAdminService {

@@ -235,15 +235,15 @@ public class MdNumberRuleServiceImpl implements MdNumberRuleService {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.MD, PermBits.DELETE);
         MdNumberSegment s = requireSegment(ruleId, segmentId);
         // ★ 删掉最后一个流水段前先提醒：没有流水段的规则每次都生成同一个编码
-        if ("SERIAL".equalsIgnoreCase(s.getSegmentType())) {
+        if (isCounter(s)) {
             long left = segmentsOf(ruleId).stream()
-                    .filter(x -> "SERIAL".equalsIgnoreCase(x.getSegmentType()))
+                    .filter(MdNumberRuleServiceImpl::isCounter)
                     .filter(x -> !x.getId().equals(segmentId))
                     .count();
             if (left == 0) {
                 throw BizException.of(ErrorCode.PARAM_INVALID,
                         "这是本规则最后一个流水段，删掉之后每次都会生成同一个编码。"
-                                + "请至少保留一个 SERIAL 段，或者直接删除整条规则");
+                                + "请至少保留一个 SERIAL 或 SEQ_OF_TYPE 段，或者直接删除整条规则");
             }
         }
         segmentMapper.deleteById(s.getId());
@@ -252,7 +252,7 @@ public class MdNumberRuleServiceImpl implements MdNumberRuleService {
     // ==================== 内部 ====================
 
     private static final List<String> SEGMENT_TYPES =
-            List.of("CONST", "SEPARATOR", "YEAR", "MONTH", "DAY", "SERIAL", "SEQ_OF_TYPE");
+            List.of("CONST", "SEPARATOR", "YEAR", "MONTH", "DAY", "SERIAL", "SEQ_OF_TYPE", "CLASS_CODE");
 
     private MdNumberRule requireRule(Long ruleId) {
         MdNumberRule r = ruleMapper.selectOne(Wrappers.<MdNumberRule>lambdaQuery()
@@ -282,6 +282,16 @@ public class MdNumberRuleServiceImpl implements MdNumberRuleService {
         return c == null ? 0 : c;
     }
 
+    private static boolean isCounter(MdNumberSegment s) {
+        return "SERIAL".equalsIgnoreCase(s.getSegmentType()) || "SEQ_OF_TYPE".equalsIgnoreCase(s.getSegmentType());
+    }
+
+    /** Same defaults as the generator, so that the sample shows what will really be issued. */
+    private static DateTimeFormatter pattern(MdNumberSegment s, String defaultPattern) {
+        String p = s.getDateFormat();
+        return DateTimeFormatter.ofPattern(p == null || p.isBlank() ? defaultPattern : p);
+    }
+
     /**
      * 按当前时间试算一个编码样例。
      *
@@ -299,15 +309,19 @@ public class MdNumberRuleServiceImpl implements MdNumberRuleService {
             switch (type) {
                 case "CONST" -> sb.append(s.getFixedValue() == null ? "" : s.getFixedValue());
                 case "SEPARATOR" -> sb.append(s.getFixedValue() == null ? "-" : s.getFixedValue());
-                case "YEAR" -> sb.append(today.format(DateTimeFormatter.ofPattern("yyyy")));
-                case "MONTH" -> sb.append(today.format(DateTimeFormatter.ofPattern("MM")));
-                case "DAY" -> sb.append(today.format(DateTimeFormatter.ofPattern("dd")));
+                case "YEAR" -> sb.append(today.format(pattern(s, "yyyy")));
+                case "MONTH" -> sb.append(today.format(pattern(s, "yyyyMM")));
+                case "DAY" -> sb.append(today.format(pattern(s, "yyyyMMdd")));
                 case "SERIAL" -> {
                     long next = (s.getCurrentValue() == null ? 0 : s.getCurrentValue()) + 1;
                     int width = s.getSerialLength() == null || s.getSerialLength() <= 0 ? 1 : s.getSerialLength();
                     sb.append(String.format("%0" + width + "d", next));
                 }
-                case "SEQ_OF_TYPE" -> sb.append("1");
+                case "SEQ_OF_TYPE" -> {
+                    int width = s.getSerialLength() == null || s.getSerialLength() <= 0 ? 1 : s.getSerialLength();
+                    sb.append(String.format("%0" + width + "d", s.getSerialStart() == null ? 1L : s.getSerialStart()));
+                }
+                case "CLASS_CODE" -> sb.append("{分类码}");
                 default -> {
                     // 不认识的段类型：宁可把类型名原样拼出来让人看见，
                     // 也不静默跳过 —— 跳过会让样例看起来"正常"，然后配出一条坏规则

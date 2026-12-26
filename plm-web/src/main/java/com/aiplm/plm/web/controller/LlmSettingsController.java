@@ -185,6 +185,10 @@ public class LlmSettingsController {
 
     // ------------------------------------------------------------------ 写入
 
+    /**
+     * Saves the settings of one model. Secret values are stored encrypted and never returned or
+     * logged.
+     */
     @PutMapping("/models/{pluginCode}")
     @Transactional
     public R<ModelVO> save(@PathVariable String pluginCode, @RequestBody SaveCmd cmd) {
@@ -310,6 +314,7 @@ public class LlmSettingsController {
         return R.ok(toVO(row(pluginCode), false));
     }
 
+    /** Sets the monthly budget; empty means unlimited. */
     @PutMapping("/budget")
     public R<UsageVO> saveBudget(@RequestBody BudgetCmd cmd) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.MANAGE_PERM);
@@ -374,6 +379,7 @@ public class LlmSettingsController {
         return n.toString();
     }
 
+    /** Settings view. It shows where the key comes from and whether it can be resolved, never the key. */
     private ModelVO toVO(SysPlugin p, boolean inUse) {
         ObjectNode cfg = cfg(p);
         String ref = p.getSecretRef();

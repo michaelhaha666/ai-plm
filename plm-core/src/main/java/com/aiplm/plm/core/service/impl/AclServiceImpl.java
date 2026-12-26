@@ -5,13 +5,18 @@ import com.aiplm.plm.common.constant.PermBits;
 import com.aiplm.plm.common.constant.TenantContext;
 import com.aiplm.plm.common.exception.BizException;
 import com.aiplm.plm.common.exception.ErrorCode;
+import com.aiplm.plm.core.domain.Doc;
+import com.aiplm.plm.core.domain.Folder;
 import com.aiplm.plm.core.domain.SysAclEntry;
 import com.aiplm.plm.core.domain.SysOrg;
 import com.aiplm.plm.core.domain.SysUser;
+import com.aiplm.plm.core.mapper.DocMapper;
+import com.aiplm.plm.core.mapper.FolderMapper;
 import com.aiplm.plm.core.mapper.SysAclEntryMapper;
 import com.aiplm.plm.core.mapper.SysOrgMapper;
 import com.aiplm.plm.core.mapper.SysUserMapper;
 import com.aiplm.plm.core.mapper.SysUserRoleMapper;
+import com.aiplm.plm.core.security.AclTargets;
 import com.aiplm.plm.core.security.SecurityProperties;
 import com.aiplm.plm.core.service.AclService;
 import lombok.RequiredArgsConstructor;
@@ -19,13 +24,21 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
+/**
+ * Permission checks. The effective bits of a user come from entries for the user, their roles
+ * and their organisations, on the object and on the tenant-wide container. Documents and folders also
+ * inherit the entries of the folders above them.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -40,6 +53,8 @@ public class AclServiceImpl implements AclService {
     private final SysUserMapper userMapper;
     private final SysOrgMapper orgMapper;
     private final SecurityProperties props;
+    private final FolderMapper folderMapper;
+    private final DocMapper docMapper;
 
     /**
      * 主体的全部"身份"：userId 本身 + 其角色 + 其组织链。
@@ -55,6 +70,7 @@ public class AclServiceImpl implements AclService {
     private record Principals(long userId, List<Long> roleIds, List<Long> orgIds) {
     }
 
+    /** Collects the user id, role ids and the organisation chain that ACL entries can match. */
     private Principals loadPrincipals(long userId) {
         List<Long> roleIds = userRoleMapper.findRoleIdsByUserId(userId);
         if (roleIds == null) {
@@ -81,12 +97,13 @@ public class AclServiceImpl implements AclService {
      */
     private List<Long> ancestorOrgIds(String orgPath, long selfId) {
         List<Long> result = new ArrayList<>();
-        StringBuilder prefix = new StringBuilder();
+        // Starts with "/" and grows by "<segment>/", so it always matches the stored "/1/12/" form.
+        StringBuilder prefix = new StringBuilder("/");
         for (String part : orgPath.split("/")) {
             if (part.isBlank()) {
                 continue;
             }
-            prefix.append('/').append(part).append('/');
+            prefix.append(part).append('/');
             SysOrg ancestor = orgMapper.selectOne(Wrappers.<SysOrg>lambdaQuery()
                     .eq(SysOrg::getOrgPath, prefix.toString())
                     .eq(SysOrg::getDeletedAt, 0L)
@@ -156,7 +173,73 @@ public class AclServiceImpl implements AclService {
                 .eq(SysAclEntry::getTargetType, targetType)
                 .eq(SysAclEntry::getTargetId, targetId));
 
-        return base | union(entries, p);
+        return base | union(entries, p) | folderBits(targetType, List.of(targetId), p).getOrDefault(targetId, 0L);
+    }
+
+    /**
+     * Permissions that documents and folders inherit. An entry on a folder applies to everything below
+     * it: its subfolders and the documents in all of them. Like every other entry it can only add rights.
+     *
+     * @return bits per target id; targets without an inherited right are missing
+     */
+    private Map<Long, Long> folderBits(String targetType, Collection<Long> targetIds, Principals p) {
+        boolean doc = AclTargets.DOC.equals(targetType);
+        if (!doc && !AclTargets.FOLDER.equals(targetType)) {
+            return Map.of();
+        }
+        Map<Long, Long> granted = folderGrants(p);
+        List<Long> ids = targetIds.stream().filter(id -> id != null && id != 0L).distinct().toList();
+        if (granted.isEmpty() || ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Long> folderOf = new HashMap<>();
+        if (doc) {
+            docMapper.selectBatchIds(ids).forEach(d -> folderOf.put(d.getId(), d.getFolderId()));
+        } else {
+            ids.forEach(id -> folderOf.put(id, id));
+        }
+        Map<Long, Long> parents = folderParents();
+        Map<Long, Long> out = new HashMap<>();
+        folderOf.forEach((target, folderId) -> {
+            long bits = inherited(folderId, parents, granted);
+            if (bits != 0) {
+                out.put(target, bits);
+            }
+        });
+        return out;
+    }
+
+    /** Bits the user holds directly on folders: folder id to bits. */
+    private Map<Long, Long> folderGrants(Principals p) {
+        Map<Long, Long> out = new HashMap<>();
+        for (SysAclEntry e : aclMapper.selectList(Wrappers.<SysAclEntry>lambdaQuery()
+                .eq(SysAclEntry::getTenantId, TenantContext.get())
+                .eq(SysAclEntry::getTargetType, AclTargets.FOLDER)
+                .ne(SysAclEntry::getTargetId, CONTAINER_ID))) {
+            if (matches(e, p) && e.getPermBits() != null && e.getPermBits() != 0) {
+                out.merge(e.getTargetId(), e.getPermBits(), (a, b) -> a | b);
+            }
+        }
+        return out;
+    }
+
+    /** Folder id to parent id for the whole tenant; folder trees are small. */
+    private Map<Long, Long> folderParents() {
+        Map<Long, Long> out = new HashMap<>();
+        folderMapper.selectList(Wrappers.<Folder>lambdaQuery()
+                        .select(Folder::getId, Folder::getParentId)
+                        .eq(Folder::getTenantId, TenantContext.get()).eq(Folder::getDeletedAt, 0L))
+                .forEach(f -> out.put(f.getId(), f.getParentId()));
+        return out;
+    }
+
+    private static long inherited(Long folderId, Map<Long, Long> parents, Map<Long, Long> granted) {
+        long bits = 0L;
+        Set<Long> seen = new HashSet<>();
+        for (Long f = folderId; f != null && parents.containsKey(f) && seen.add(f); f = parents.get(f)) {
+            bits |= granted.getOrDefault(f, 0L);
+        }
+        return bits;
     }
 
     @Override
@@ -182,8 +265,9 @@ public class AclServiceImpl implements AclService {
                         (a, b) -> a | b);
             }
         }
+        Map<Long, Long> inherited = folderBits(targetType, targetIds, p);
         for (Long id : targetIds) {
-            result.put(id, base | objectBits.getOrDefault(id, 0L));
+            result.put(id, base | objectBits.getOrDefault(id, 0L) | inherited.getOrDefault(id, 0L));
         }
         return result;
     }
@@ -216,7 +300,31 @@ public class AclServiceImpl implements AclService {
                 ids.add(e.getTargetId());
             }
         }
+        addInheritedTargets(ids, targetType, requiredBit, p);
         return new ArrayList<>(ids);
+    }
+
+    /** Adds the documents and subfolders below every folder on which the user holds the right. */
+    private void addInheritedTargets(Set<Long> ids, String targetType, long requiredBit, Principals p) {
+        boolean doc = AclTargets.DOC.equals(targetType);
+        if (!doc && !AclTargets.FOLDER.equals(targetType)) {
+            return;
+        }
+        Map<Long, Long> granted = folderGrants(p);
+        if (granted.isEmpty()) {
+            return;
+        }
+        Map<Long, Long> parents = folderParents();
+        List<Long> folders = parents.keySet().stream()
+                .filter(f -> PermBits.hasAny(inherited(f, parents, granted), requiredBit)).toList();
+        if (!doc) {
+            ids.addAll(folders);
+        } else if (!folders.isEmpty()) {
+            docMapper.selectList(Wrappers.<Doc>lambdaQuery().select(Doc::getId)
+                            .eq(Doc::getTenantId, TenantContext.get()).eq(Doc::getDeletedAt, 0L)
+                            .in(Doc::getFolderId, folders))
+                    .forEach(d -> ids.add(d.getId()));
+        }
     }
 
     @Override

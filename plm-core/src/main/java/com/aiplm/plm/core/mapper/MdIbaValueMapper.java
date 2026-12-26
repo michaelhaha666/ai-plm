@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Select;
 import java.math.BigDecimal;
 import java.util.List;
 
+/** Data access for {@code md_iba_value}. */
 public interface MdIbaValueMapper extends BaseMapper<MdIbaValue> {
 
     /**

@@ -63,6 +63,7 @@ public class LocalStorageService implements StorageService {
 
     private final SecureRandom random = new SecureRandom();
 
+    /** Logs the storage folder at startup and fails early if it cannot be written. */
     @PostConstruct
     void logRoot() {
         boolean isPrimary = "local".equalsIgnoreCase(configuredType) || configuredType == null || configuredType.isBlank();

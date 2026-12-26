@@ -1,6 +1,6 @@
 <script setup>
 /**
- * 企业报表：物料 / 文档 / BOM / 变更四个固定口径，可导出 Excel。
+ * 企业报表：物料 / 文档 / BOM / 变更 / 项目五个固定口径，可导出 Excel。
  * 每张表顶上必须显示口径（scopeNote）—— 同名数字口径不同是报表最常见的争吵来源。
  */
 import { computed, ref, watch } from 'vue'
@@ -17,7 +17,8 @@ const KINDS = [
   { key: 'PART', label: '物料报表' },
   { key: 'DOC', label: '文档报表' },
   { key: 'BOM', label: 'BOM 报表' },
-  { key: 'CHANGE', label: '变更报表' }
+  { key: 'CHANGE', label: '变更报表' },
+  { key: 'PROJECT', label: '项目报表' }
 ]
 
 const route = useRoute()
@@ -105,10 +106,10 @@ function openRow(row) {
 
 <template>
   <div class="plm-page">
-    <PageHeader title="企业报表" subtitle="物料、文档、BOM、变更四个固定口径，按期间与组织统计，可导出 Excel。">
+    <PageHeader title="企业报表" subtitle="物料、文档、BOM、变更、项目五个固定口径，按期间与组织统计，可导出 Excel。">
       <template #help>
         全部从既有数据现算，不另存统计表，所以看到的就是此刻的数。状态类列是快照（与期间无关），
-        「本期」类列按期间筛选；期间两端都含当天。项目报表待项目域启用后提供（项目管理目前为预留模块）。
+        「本期」类列按期间筛选；期间两端都含当天。
       </template>
       <template #actions>
         <el-button type="primary" :loading="exporting" :disabled="!data" @click="exportXlsx">

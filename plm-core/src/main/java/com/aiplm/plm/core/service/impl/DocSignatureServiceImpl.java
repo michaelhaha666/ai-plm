@@ -460,6 +460,10 @@ public class DocSignatureServiceImpl implements DocSignatureService {
 
     // ==================================================================
 
+    /**
+     * State of every signature slot, including whether the current user may sign and whether an
+     * earlier signature still matches the file digest.
+     */
     private List<SlotVO> slots(DocRevision rev, String digest) {
         Map<String, List<Long>> bound = slotRoleIds();
         List<Long> myRoles = userRoleMapper.findRoleIdsByUserId(UserContext.get());

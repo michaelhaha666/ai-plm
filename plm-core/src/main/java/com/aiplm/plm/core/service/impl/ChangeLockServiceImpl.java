@@ -98,6 +98,10 @@ public class ChangeLockServiceImpl implements ChangeLockGuard {
         return !lockedRows(targetType, targetId).isEmpty();
     }
 
+    /**
+     * Locks on an object that still belong to an open change. A leftover lock of a finished change
+     * is ignored.
+     */
     private List<ChangeAffectedItem> lockedRows(String targetType, Long targetId) {
         long tenantId = TenantContext.get();
         List<ChangeAffectedItem> rows = affectedMapper.selectList(Wrappers.<ChangeAffectedItem>lambdaQuery()

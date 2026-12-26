@@ -57,6 +57,10 @@ public class SecretRefResolver {
         return "INVALID";
     }
 
+    /**
+     * Resolves a secret reference (environment variable or stored secret). On failure it returns the
+     * reason and never the secret.
+     */
     public Resolved resolve(String secretRef) {
         if (!StringUtils.hasText(secretRef)) {
             return new Resolved(null, "未登记 secret_ref");

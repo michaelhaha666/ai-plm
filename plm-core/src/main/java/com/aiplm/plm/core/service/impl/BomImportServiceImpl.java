@@ -1,5 +1,8 @@
 package com.aiplm.plm.core.service.impl;
 
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.aiplm.plm.common.constant.PermBits;
 import com.aiplm.plm.common.constant.TenantContext;
@@ -51,6 +54,7 @@ import com.aiplm.plm.core.service.BomImportService;
 import com.aiplm.plm.core.service.BomStructureService;
 import com.aiplm.plm.core.service.BomTreeService;
 import com.aiplm.plm.core.service.CapabilityService;
+import com.aiplm.plm.core.service.DupRuleService;
 import com.aiplm.plm.core.service.MdDictService;
 import com.aiplm.plm.core.service.ObjectRefService;
 import com.aiplm.plm.core.service.PartService;
@@ -81,6 +85,10 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import static com.aiplm.plm.core.service.AuditService.kv;
 
+/**
+ * Two-phase BOM import: the preview validates every row and reports all errors, then the commit
+ * writes everything in one transaction. Columns and rules come from the template, not from code.
+ */
 @Service
 public class BomImportServiceImpl implements BomImportService {
 
@@ -124,6 +132,11 @@ public class BomImportServiceImpl implements BomImportService {
     private final AuditService auditService;
     private final MdLifecycleStateMapper lifecycleStateMapper;
     private final MdClassificationMapper classificationMapper;
+    private final DupRuleService dupRuleService;
+    /** More notes than this about suspected duplicates would hide the other notes */
+    private static final int MAX_DUP_NOTES = 20;
+    /** Runs in its own transaction, so what it writes survives a rollback of the caller. */
+    private final TransactionTemplate independentTx;
 
     public BomImportServiceImpl(SysImportTemplateMapper templateMapper,
                                 SysImportJobMapper jobMapper,
@@ -145,7 +158,9 @@ public class BomImportServiceImpl implements BomImportService {
                                 AclService aclService,
                                 AuditService auditService,
                                 MdLifecycleStateMapper lifecycleStateMapper,
-                                MdClassificationMapper classificationMapper) {
+                                MdClassificationMapper classificationMapper,
+                                DupRuleService dupRuleService,
+                                PlatformTransactionManager txManager) {
         this.templateMapper = templateMapper;
         this.jobMapper = jobMapper;
         this.errorMapper = errorMapper;
@@ -167,6 +182,9 @@ public class BomImportServiceImpl implements BomImportService {
         this.auditService = auditService;
         this.lifecycleStateMapper = lifecycleStateMapper;
         this.classificationMapper = classificationMapper;
+        this.dupRuleService = dupRuleService;
+        this.independentTx = new TransactionTemplate(txManager);
+        this.independentTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     // ==================================================================
@@ -238,7 +256,16 @@ public class BomImportServiceImpl implements BomImportService {
             notes.add("共 " + out.errors().size() + " 处错误，已全部列出（两阶段导入不在第一个错误处停下）；"
                     + "业务表未做任何写入。修正后请重新上传，生成新任务");
         } else {
-            notes.add("校验全部通过，可提交。提交时将重新校验一遍（防止这期间模板或物料库发生变化）");
+            // Only released parts may have a BOM, so new parents created with any other state make
+            // the commit fail. Say so now instead of letting a "valid" file be rejected later.
+            long blockedParents = tpl.buildBom && !LifecycleState.RELEASED.equalsIgnoreCase(tpl.partStateOnCreate)
+                    ? out.rows().stream().map(r -> r.parent).filter(p -> p != null && p.part == null).distinct().count()
+                    : 0;
+            notes.add(blockedParents == 0
+                    ? "校验全部通过，可提交。提交时将重新校验一遍（防止这期间模板或物料库发生变化）"
+                    : "内容校验通过，但提交会被拒绝：有 " + blockedParents + " 个父件是新物料，而模板把新物料建成 "
+                    + tpl.partStateOnCreate + "，只有已发布（RELEASED）的物料才能建 BOM。请先导入并发布父件，"
+                    + "或在导入模板的默认值里设置 partStateOnCreate 为 RELEASED");
         }
 
         return new ImportPreviewVO(job.getJobNo(), tplCode, tplName(tplCode, tenantId),
@@ -274,6 +301,11 @@ public class BomImportServiceImpl implements BomImportService {
         }
     }
 
+    /**
+     * Imports a validated job. The file is validated again because data may have changed since the
+     * preview. Parts, structures, lines and attributes are written in one transaction, so a failure
+     * leaves nothing behind.
+     */
     private ImportResultVO doCommit(String jobNo) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.CREATE);
         capabilityService.requireEffective(CAP_IMPORT);
@@ -299,18 +331,30 @@ public class BomImportServiceImpl implements BomImportService {
         // 已存在的物料可能被删。零残留靠的就是"提交前再验一遍 + 事务"。
         ValidationOut out = validate(tpl, rawRows, Boolean.TRUE.equals(job.getAutoNumber()));
         if (!out.errors().isEmpty()) {
-            persistErrors(job.getId(), out.errors());
             job.setErrorRows(errorRowCount(out.errors()));
             job.setOkRows(rawRows.size() - errorRowCount(out.errors()));
             job.setState(ST_FAILED);
             job.setFinishedAt(LocalDateTime.now());
-            jobMapper.updateById(job);
+            // The exception below rolls back this transaction. The new error list and the FAILED state
+            // are what the user is told to look at, so they are committed separately.
+            independentTx.executeWithoutResult(status -> {
+                persistErrors(job.getId(), out.errors());
+                jobMapper.updateById(job);
+            });
             throw BizException.of(ErrorCode.IMPORT_HAS_ERRORS,
                     "提交前复查发现 " + out.errors().size() + " 处问题（preview 之后数据或模板发生了变化），已重新生成错误清单");
         }
 
+        // Compare-and-set: of two concurrent commits of the same job only one may proceed,
+        // otherwise every BOM line would be imported twice.
+        int claimed = jobMapper.update(null, Wrappers.<SysImportJob>lambdaUpdate()
+                .eq(SysImportJob::getId, job.getId())
+                .eq(SysImportJob::getState, ST_READY)
+                .set(SysImportJob::getState, ST_COMMITTING));
+        if (claimed == 0) {
+            throw BizException.of(ErrorCode.IMPORT_JOB_STATE_INVALID, "任务 " + jobNo + " 正在提交或已提交，请刷新查看结果");
+        }
         job.setState(ST_COMMITTING);
-        jobMapper.updateById(job);
 
         // ---- 落库 ----
         MdTypeDefinition type = requireType(tpl.typeCode, tenantId);
@@ -560,6 +604,10 @@ public class BomImportServiceImpl implements BomImportService {
         return out;
     }
 
+    /**
+     * Validates all rows and collects every error instead of stopping at the first. Also resolves
+     * dictionary values, existing parts and parent rows for the commit step.
+     */
     private ValidationOut validate(ImportTemplate tpl, List<Map<String, String>> rawRows, boolean autoNumber) {
         long tenantId = TenantContext.get();
         List<ImportErrorVO> errors = new ArrayList<>();
@@ -694,13 +742,14 @@ public class BomImportServiceImpl implements BomImportService {
                     //   否则"某行编码写错但层级对"会静默挂到别人下面。
                     p = lastAtLevel(rows, levelNo - 1);
                 }
-                if (p == null && parentCode != null
-                        && !existing.containsKey(parentCode) && levelNo == null) {
+                // Commit cannot attach a row without a parent row in this file, so report it here:
+                // a preview that says READY must not fail later on the same data.
+                if (p == null && parentCode != null) {
                     errors.add(err(ctx.rowNo, tpl.fieldToCol().get("parentCode"), "parentCode",
                             "PARENT_NOT_FOUND",
                             "第 " + ctx.rowNo + " 行的父项 " + parentCode + "/" + nvl(parentRev, "")
-                                    + " 在它之前的行里与物料库中都不存在，且本行没有层级列可兜底"
-                                    + "（BOM 导入要求父件先于子件出现，或填写层级）", parentCode));
+                                    + " 在它之前的行里不存在，按层级也找不到上一层的行"
+                                    + "（BOM 导入要求父件先于子件出现）", parentCode));
                 }
                 ctx.parent = p;
                 ctx.level = levelNo != null ? levelNo : (p == null ? 1 : p.level + 1);
@@ -712,6 +761,11 @@ public class BomImportServiceImpl implements BomImportService {
             // ---- 数量 / 单位 / 序号（提交阶段要用的派生值） ----
             String qtyRaw = trimToNull(raw.get("nodeQty"));
             ctx.quantity = parseDecimalOr(qtyRaw, BigDecimal.ONE);
+            // An empty cell means 1. Text that is not a number must not silently become 1 as well.
+            if (qtyRaw != null && (parseDecimalOr(qtyRaw, null) == null || ctx.quantity.signum() < 0)) {
+                errors.add(err(ctx.rowNo, tpl.fieldToCol().get("nodeQty"), "nodeQty", "QTY_INVALID",
+                        "第 " + ctx.rowNo + " 行的用量「" + qtyRaw + "」不是有效的非负数字", qtyRaw));
+            }
             ctx.unit = (String) ctx.resolved.get("unit");
             ctx.seqNo = trimToNull(raw.get("seqNo"));
 
@@ -823,7 +877,48 @@ public class BomImportServiceImpl implements BomImportService {
             }
         }
 
+        checkDuplicates(tpl, rows, errors, notes);
         return new ValidationOut(errors, rows, notes);
+    }
+
+    /**
+     * Applies the duplicate-check rules to the parts this file would create. A blocking rule gives an
+     * error, a warning rule a note. Rows with the number of an existing part or of an earlier row reuse
+     * that part and are not checked.
+     */
+    private void checkDuplicates(ImportTemplate tpl, List<RowCtx> rows, List<ImportErrorVO> errors, List<String> notes) {
+        MdTypeDefinition type = requireType(tpl.typeCode, TenantContext.get());
+        Set<String> seen = new HashSet<>();
+        List<RowCtx> fresh = rows.stream().filter(r -> {
+            String number = trimToNull(r.raw.get("partNumber"));
+            return r.part == null && trimToNull(r.raw.get("name")) != null && (number == null || seen.add(number));
+        }).toList();
+        List<DupRuleService.Result> results = dupRuleService.findAll(fresh.stream().map(r -> {
+            CreatePartCmd c = createCmd(tpl, r, type);
+            return new DupRuleService.Candidate(c.name(), c.typeId(), c.classificationId(), c.unit(), c.sourceType(),
+                    c.attributes());
+        }).toList());
+        int warned = 0;
+        for (int i = 0; i < fresh.size(); i++) {
+            DupRuleService.Result r = results.get(i);
+            if (r.matches().isEmpty()) {
+                continue;
+            }
+            RowCtx ctx = fresh.get(i);
+            DupRuleService.Match m = r.matches().get(0);
+            String msg = "第 " + ctx.rowNo + " 行「" + trimToNull(ctx.raw.get("name")) + "」与"
+                    + (m.id() == null ? "本文件前面的一行" : "已有物料 " + m.partNumber() + "（" + m.name() + "）")
+                    + "疑似重复（规则「" + r.ruleName() + "」）";
+            if (r.blocked()) {
+                errors.add(err(ctx.rowNo, tpl.fieldToCol().get("name"), "name", "DUPLICATE", msg,
+                        trimToNull(ctx.raw.get("name"))));
+            } else if (++warned <= MAX_DUP_NOTES) {
+                notes.add(msg);
+            }
+        }
+        if (warned > MAX_DUP_NOTES) {
+            notes.add("另有 " + (warned - MAX_DUP_NOTES) + " 行疑似与已有物料重复，未逐条列出");
+        }
     }
 
     /**
@@ -853,6 +948,10 @@ public class BomImportServiceImpl implements BomImportService {
         }
     }
 
+    /**
+     * Whether a conditional rule applies to this row (row number, classification and category
+     * conditions).
+     */
     private boolean ruleMatches(ImportTemplate.Rule rule, RowCtx ctx, String clsCode, String ownCategory) {
         if (rule.whenRowNo() != null && rule.whenRowNo() != ctx.rowNo) {
             return false;
@@ -876,32 +975,15 @@ public class BomImportServiceImpl implements BomImportService {
     // 提交阶段的物料与版本解析
     // ==================================================================
 
+    /** Returns the part of a row, or creates it with its attributes when it does not exist yet. */
     private Part ensurePart(ImportTemplate tpl, RowCtx ctx, MdTypeDefinition type) {
         if (ctx.part != null) {
             return ctx.part;
         }
-        Map<String, Object> attributes = new LinkedHashMap<>();
-        for (Map.Entry<String, String> e : tpl.ibaMap.entrySet()) {
-            String v = trimToNull(ctx.raw.get(e.getKey()));
-            if (v != null) {
-                // 字典绑定的字段写解析后的 code（SUPPLY_TYPE → WAREHOUSE），
-                // 自由文本写原文 —— IBA 的检索语义建立在 code 上
-                Object resolved = ctx.resolved.get(e.getKey());
-                attributes.put(e.getValue(), resolved != null ? resolved : v);
-            }
-        }
-        CreatePartCmd cmd = new CreatePartCmd(
-                nvl(trimToNull(ctx.raw.get("name")), "导入物料-第" + ctx.rowNo + "行"),
-                type.getId(),
-                classificationIdOf(trimToNull(ctx.raw.get("clsCode"))),
-                ctx.unit,
-                nvl((String) ctx.resolved.get("partSourceType"), "BUY"),
-                null, null, null,
-                trimToNull(ctx.raw.get("remark")),
-                attributes.isEmpty() ? null : attributes);
         PartDetailVO created = partService.createWithNumber(
-                cmd, trimToNull(ctx.raw.get("partNumber")));
+                createCmd(tpl, ctx, type), trimToNull(ctx.raw.get("partNumber")));
         Long partId = created.header().id();
+
 
         // E1 的落地：material_text 存脏原文（导入通道的真实输入），
         // MATERIAL IBA 已随 createWithNumber 的 saveForIteration 写入归一化值。
@@ -938,6 +1020,29 @@ public class BomImportServiceImpl implements BomImportService {
         // 创建响应里就带着当前大版本，顺手缓存：resolveRevision 因此不必再查一次 latest
         ctx.revision = created.currentRevision();
         return p;
+    }
+
+    /** The part that a row describes. Preview and commit both use it, so they judge the same data. */
+    private CreatePartCmd createCmd(ImportTemplate tpl, RowCtx ctx, MdTypeDefinition type) {
+        Map<String, Object> attributes = new LinkedHashMap<>();
+        for (Map.Entry<String, String> e : tpl.ibaMap.entrySet()) {
+            String v = trimToNull(ctx.raw.get(e.getKey()));
+            if (v != null) {
+                // 字典绑定的字段写解析后的 code（SUPPLY_TYPE → WAREHOUSE），
+                // 自由文本写原文 —— IBA 的检索语义建立在 code 上
+                Object resolved = ctx.resolved.get(e.getKey());
+                attributes.put(e.getValue(), resolved != null ? resolved : v);
+            }
+        }
+        return new CreatePartCmd(
+                nvl(trimToNull(ctx.raw.get("name")), "导入物料-第" + ctx.rowNo + "行"),
+                type.getId(),
+                classificationIdOf(trimToNull(ctx.raw.get("clsCode"))),
+                ctx.unit,
+                nvl((String) ctx.resolved.get("partSourceType"), "BUY"),
+                null, null, null,
+                trimToNull(ctx.raw.get("remark")),
+                attributes.isEmpty() ? null : attributes);
     }
 
     /**
@@ -1076,6 +1181,7 @@ public class BomImportServiceImpl implements BomImportService {
         return type;
     }
 
+    /** Loads existing parts by number in chunks. */
     private Map<String, Part> loadExistingParts(Set<String> numbers, long tenantId) {
         Map<String, Part> out = new HashMap<>();
         if (numbers.isEmpty()) {
@@ -1130,6 +1236,7 @@ public class BomImportServiceImpl implements BomImportService {
         return out;
     }
 
+    /** Replaces the stored error list of the job. */
     private void persistErrors(Long jobId, List<ImportErrorVO> errors) {
         long tenantId = TenantContext.get();
         // 重新提交前清掉旧错误：一份任务永远只留"最后一次校验"的报告，
@@ -1157,6 +1264,7 @@ public class BomImportServiceImpl implements BomImportService {
                 + ",\"errorCount\":" + out.errors().size() + "}");
     }
 
+    /** Builds the tree shown in the preview from the resolved parent rows. */
     private List<ImportTreeNodeVO> buildTreePreview(ImportTemplate tpl, List<Map<String, String>> rawRows,
                                                     ValidationOut out) {
         Map<Integer, RowCtx> byRowNo = new HashMap<>();

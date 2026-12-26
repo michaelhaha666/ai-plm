@@ -1,5 +1,8 @@
 package com.aiplm.plm.web.controller;
 
+import com.aiplm.plm.common.constant.UserContext;
+import com.aiplm.plm.common.constant.PermBits;
+import com.aiplm.plm.core.security.AclTargets;
 import com.aiplm.plm.common.model.R;
 import com.aiplm.plm.core.dto.ExtStateVO;
 import com.aiplm.plm.core.dto.ObjectRefVO;
@@ -81,9 +84,8 @@ public class RefController {
     /**
      * 登记外部域 —— "接一个新系统不用改代码"这句话的落点。
      *
-     * <p>★ 这是**写操作**却没挂 ACL：见 {@link ObjectRefService#saveDomain} 的注释，
-     * 它改的是"所有对象能挂什么"，属主数据配置档，本轮与 md-dict-admin 保持同一档
-     * （管理员入口），后续统一收到"主数据写权限"下。
+     * <p>The write permission (MD / UPDATE) is enforced in {@link ObjectRefService#saveDomain}:
+     * a domain decides what every object may link to, so it is master-data configuration.
      */
     @PostMapping("/domains")
     public R<RefDomainVO> saveDomain(@Valid @RequestBody SaveRefDomainCmd cmd) {
@@ -156,6 +158,7 @@ public class RefController {
 
     @GetMapping("/policies")
     public R<List<PolicyVO>> policies(@RequestParam(required = false) String policyType) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.READ);
         return R.ok(policyService.list(policyType));
     }
 

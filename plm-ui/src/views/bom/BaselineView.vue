@@ -1,8 +1,10 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { baselineApi, bomApi } from '@/api'
+import { baselineApi, bomApi, changeExtraApi } from '@/api'
 import { toastError } from '@/api/request'
+import { saveBlob } from '@/utils/download'
 import { fmtTime } from '@/utils/labels'
 
 /**
@@ -24,7 +26,10 @@ const rows = ref([])
 const loading = ref(false)
 const selected = ref([])
 
+const route = useRoute()
 const drawer = ref(false)
+/** Changes that refer to the open baseline */
+const changes = ref([])
 const cur = ref(null)
 const acting = ref('')
 
@@ -38,6 +43,7 @@ const diffDlg = ref(false)
 const diff = ref(null)
 /** 对比要跑两棵树的 diff，慢的时候没有 loading 用户会一直点 */
 const comparing = ref(false)
+const compared = ref([])
 
 function blank() {
   return { baselineCode: '', name: '', structureId: '', baselineDate: '', description: '' }
@@ -46,6 +52,7 @@ function stateOf(code) {
   return STATES.find((s) => s.v === code) || { l: code, t: 'info' }
 }
 const pickedStructure = computed(() => structOptions.value.find((s) => s.id === form.value.structureId))
+/** Only frozen baselines have fixed content, so only they can be compared. */
 const canCompare = computed(() => selected.value.length === 2 && selected.value.every((r) => r.frozenHash))
 
 async function load() {
@@ -62,7 +69,9 @@ async function load() {
 async function openDetail(row) {
   try {
     cur.value = await baselineApi.get(row.id)
+    changes.value = []
     drawer.value = true
+    changes.value = (await changeExtraApi.changesOfBaseline(row.id)) || []
   } catch (e) {
     toastError(e)
   }
@@ -116,6 +125,7 @@ async function submitCreate() {
   }
 }
 
+/** Runs a state change (freeze, release, void or delete) after confirmation. */
 async function act(kind) {
   const b = cur.value
   try {
@@ -158,6 +168,7 @@ async function act(kind) {
   }
 }
 
+/** Compares in order of freezing time, so that "added" and "removed" read from old to new. */
 async function doCompare() {
   const [a, b] = [...selected.value].sort((x, y) => String(x.frozenAt || '').localeCompare(String(y.frozenAt || '')))
   if (!a?.id || !b?.id) {
@@ -168,11 +179,20 @@ async function doCompare() {
   comparing.value = true
   try {
     diff.value = await baselineApi.compare(a.id, b.id)
+    compared.value = [a.id, b.id]
     diffDlg.value = true
   } catch (e) {
     toastError(e)
   } finally {
     comparing.value = false
+  }
+}
+
+async function exportDiff() {
+  try {
+    saveBlob(await changeExtraApi.exportDiff(...compared.value), `基线对比 ${diff.value.fromLabel} - ${diff.value.toLabel}.xlsx`)
+  } catch (e) {
+    toastError(e)
   }
 }
 
@@ -182,6 +202,7 @@ const diffRows = computed(() => {
 })
 const KIND = { ADDED: '新增', REMOVED: '删除', CHANGED: '变更' }
 
+watch(() => route.query.id, (id) => id && openDetail({ id: String(id) }), { immediate: true })
 onMounted(load)
 </script>
 
@@ -253,6 +274,10 @@ onMounted(load)
           <el-descriptions-item label="说明" :span="2"><div class="pre">{{ cur.description || '—' }}</div></el-descriptions-item>
         </el-descriptions>
         <el-alert v-for="(n, i) in cur.notes" :key="i" class="note" :title="n" type="info" :closable="false" show-icon />
+        <template v-if="changes.length">
+          <h4>引用这条基线的变更单</h4>
+          <p v-for="c in changes" :key="c.id"><router-link class="plm-link plm-mono" :to="{ path: '/change', query: { id: c.changeId } }">{{ c.changeNo }}</router-link> {{ c.changeName }} <span class="muted">{{ { BEFORE: '变更前', AFTER: '变更后', RELATED: '相关' }[c.refRole] }}</span></p>
+        </template>
         <div class="btns">
           <el-button v-if="cur.state === 'DRAFT'" type="primary" :loading="acting === 'freeze'" @click="act('freeze')">冻结</el-button>
           <el-button v-if="cur.state === 'FROZEN'" type="success" :loading="acting === 'release'" @click="act('release')">发布</el-button>
@@ -296,7 +321,7 @@ onMounted(load)
     <el-dialog v-model="diffDlg" title="基线对比（冻结副本）" width="860">
       <template v-if="diff">
         <div class="muted">{{ diff.fromLabel }} → {{ diff.toLabel }}</div>
-        <div class="sum">新增 <b>{{ diff.addedCount }}</b> · 删除 <b>{{ diff.removedCount }}</b> · 变更 <b>{{ diff.changedCount }}</b></div>
+        <div class="sum">新增 <b>{{ diff.addedCount }}</b> · 删除 <b>{{ diff.removedCount }}</b> · 变更 <b>{{ diff.changedCount }}</b> <el-button size="small" style="margin-left: 12px" data-test="diff-export" @click="exportDiff">导出 Excel</el-button></div>
         <el-alert v-for="(n, i) in diff.notes" :key="i" :title="n" type="info" :closable="false" class="note" />
         <el-table :data="diffRows" border size="small" max-height="420">
           <el-table-column label="类型" width="70"><template #default="{ row }">{{ KIND[row.changeKind] }}</template></el-table-column>

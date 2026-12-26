@@ -471,6 +471,7 @@ public class DocPrintServiceImpl implements DocPrintService {
         return r;
     }
 
+    /** Builds the view, including how many copies may still be printed. */
     private PrintRequestVO toVO(DocPrintRequest e) {
         DocRevision rev = e.getDocRevisionId() == null ? null : revisionMapper.selectById(e.getDocRevisionId());
         Doc doc = rev == null ? null : docMapper.selectById(rev.getDocId());

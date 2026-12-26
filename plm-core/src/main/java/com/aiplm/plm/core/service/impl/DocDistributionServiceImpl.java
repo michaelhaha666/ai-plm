@@ -629,6 +629,7 @@ public class DocDistributionServiceImpl implements DocDistributionService {
         return r;
     }
 
+    /** Validates a recipient. External recipients need a name because there is no account to look up. */
     private void requireGrantee(SaveDistributionCmd.Target t) {
         if (t == null || !StringUtils.hasText(t.granteeType())) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "发放对象必须指定 granteeType");

@@ -62,7 +62,7 @@ AI 的每个能力都有开关和自治级别，关掉入口就消失，不是�
 欢迎 Issue 与 PR。提交前请确认：
 
 1. `mvn -q -pl plm-web -am package -DskipTests` 能过；
-2. 空库启动后表齐全（当前基线为 96 张业务表）；
+2. 空库启动后表齐全（当前为 121 张业务表）；
 3. 不改 `sql/` 下**已发布**的迁移文件（要改数据就新增一个迁移，见 [docs/development.md](docs/development.md)）；
 4. 新接口的写操作带权限校验（`aclService.requireDomainPerm`）。
 

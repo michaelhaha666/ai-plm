@@ -64,6 +64,7 @@ function drillOrg(row) {
 /* ---------- 趋势小多图 ---------- */
 const W = 320
 const H = 84
+/** Pre-calculates bar positions for the SVG charts. */
 const trends = computed(() => {
   const t = data.value?.trend
   if (!t) return []
@@ -123,6 +124,7 @@ async function toggleBig() {
     big.value = !big.value // 不支持全屏 API 时退化为页面内放大
   }
 }
+/** Leaving with Esc does not go through toggleBig, so the flag follows the browser event. */
 function onFs() {
   if (!document.fullscreenElement) big.value = false
 }

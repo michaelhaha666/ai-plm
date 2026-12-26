@@ -278,6 +278,7 @@ public class IntegrationServiceImpl implements IntegrationService {
         return new ScanResultVO(revs.size(), n);
     }
 
+    /** Queues a released part revision for each subscribed system. */
     private int doEnqueuePart(Long partRevisionId) throws IOException {
         PartRevision rev = revisionMapper.selectById(partRevisionId);
         if (rev == null || !LifecycleState.isReleased(rev.getStateCode())) {
@@ -300,6 +301,7 @@ public class IntegrationServiceImpl implements IntegrationService {
         return n;
     }
 
+    /** Queues a published BOM for each subscribed system, once for each content change. */
     private int doEnqueueBom(Long structureId) throws IOException {
         BomStructure s = structureMapper.selectById(structureId);
         if (s == null || !LifecycleState.RELEASED.equalsIgnoreCase(s.getStateCode()) || s.getContentHash() == null) {
@@ -319,7 +321,15 @@ public class IntegrationServiceImpl implements IntegrationService {
             String idem = BOM + ":" + s.getId() + ":"
                     + s.getContentHash().substring(0, Math.min(32, s.getContentHash().length()));
             if (queued(sys, idem)) {
-                continue;
+                if (idem.equals(baseKeyOfLatestBom(sys, s.getId(), idem.length()))) {
+                    continue;
+                }
+                // Content went A -> B -> A: the receiver currently holds B, so A has to be sent again.
+                // The publish time keeps the key unique and still collapses repeated calls for one publish.
+                idem = idem + ":" + s.getPublishedAt();
+                if (queued(sys, idem)) {
+                    continue;
+                }
             }
             ObjectNode p = objectMapper.createObjectNode();
             p.put("bizType", BOM);
@@ -336,6 +346,7 @@ public class IntegrationServiceImpl implements IntegrationService {
         return n;
     }
 
+    /** Queues a released process route with its operations and materials. */
     private int doEnqueueProcessRoute(Long routeId) throws IOException {
         ProcessRoute r = processRouteMapper.selectById(routeId);
         if (r == null || !LifecycleState.RELEASED.equalsIgnoreCase(r.getStateCode())
@@ -489,6 +500,20 @@ public class IntegrationServiceImpl implements IntegrationService {
                 .toList();
     }
 
+    /** Idempotency key of the newest outbound message for this BOM, cut to the part without the publish time. */
+    private String baseKeyOfLatestBom(SysExternalSystem sys, Long structureId, int baseLength) {
+        SysIntegrationLog last = logMapper.selectOne(Wrappers.<SysIntegrationLog>lambdaQuery()
+                .select(SysIntegrationLog::getIdemKey)
+                .eq(SysIntegrationLog::getSysCode, sys.getSysCode())
+                .eq(SysIntegrationLog::getDirection, OUT)
+                .eq(SysIntegrationLog::getBizType, BOM)
+                .eq(SysIntegrationLog::getBizId, structureId)
+                .orderByDesc(SysIntegrationLog::getId)
+                .last("LIMIT 1"));
+        String key = last == null ? null : last.getIdemKey();
+        return key == null || key.length() <= baseLength ? key : key.substring(0, baseLength);
+    }
+
     /**
      * 这个幂等键是否已经入过队（纯索引命中：`uk_il_idem(sys_code, idem_key)`）。
      *
@@ -509,6 +534,10 @@ public class IntegrationServiceImpl implements IntegrationService {
         return n != null && n > 0;
     }
 
+    /**
+     * Writes one outbox row. A duplicate key means another thread queued the same message, which is
+     * not an error.
+     */
     private int insert(Long tenantId, SysExternalSystem sys, String bizType, Long bizId, String bizKey,
                        String idemKey, String payload) {
         SysIntegrationLog row = new SysIntegrationLog();
@@ -579,6 +608,7 @@ public class IntegrationServiceImpl implements IntegrationService {
         return n;
     }
 
+    /** Sends one claimed message and records the result, including the next retry time on failure. */
     private void sendOne(SysIntegrationLog row) {
         long t0 = System.currentTimeMillis();
         String notReleased = stillReleasedProblem(row);
@@ -659,6 +689,10 @@ public class IntegrationServiceImpl implements IntegrationService {
                 .set(SysIntegrationLog::getDurationMs, durationMs));
     }
 
+    /**
+     * Writes the message to the exchange folder under a temporary name, then renames it so that
+     * readers never see a partial file.
+     */
     private String writeOutboxFile(SysExternalSystem sys, SysIntegrationLog row) throws IOException {
         Path out = exchangeDir(sys).resolve("out");
         Files.createDirectories(out);
@@ -747,6 +781,10 @@ public class IntegrationServiceImpl implements IntegrationService {
         return out;
     }
 
+    /**
+     * Reads inbound data of one system. Each file ends up in the done or error folder; a system with
+     * an API is queried over HTTP.
+     */
     private PullResultVO pullOne(SysExternalSystem sys) {
         int files = 0;
         int[] acc = new int[4];   // items, upserted, unknown, extStates
@@ -900,6 +938,7 @@ public class IntegrationServiceImpl implements IntegrationService {
         return r;
     }
 
+    /** Records the result of one inbound file. */
     private void inboundLog(SysExternalSystem sys, String ref, String result, String error, int[] r, long t0) {
         SysIntegrationLog row = new SysIntegrationLog();
         row.setId(IdWorker.getId());

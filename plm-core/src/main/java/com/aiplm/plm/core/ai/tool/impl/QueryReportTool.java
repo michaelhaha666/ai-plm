@@ -85,6 +85,10 @@ public class QueryReportTool implements AiTool {
         }
     }
 
+    /**
+     * Dashboard figures together with their basis, so that the model can state how a number was
+     * counted.
+     */
     private ToolResult dashboard(ReportService.Query q) {
         DashboardVO d = reportService.dashboard(q);
         List<Map<String, Object>> kpis = d.kpis().stream().map(k -> {
@@ -107,6 +111,7 @@ public class QueryReportTool implements AiTool {
         return ToolResult.ok(out, text.toString());
     }
 
+    /** Report data for the model. Change reports are aggregated only, without individual orders. */
     private ToolResult report(String kind, ReportService.Query q) {
         ReportVO r = reportService.report(kind, q);
         Map<String, Object> out = new LinkedHashMap<>();

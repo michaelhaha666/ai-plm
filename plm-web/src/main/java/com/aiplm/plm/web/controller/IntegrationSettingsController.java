@@ -73,6 +73,7 @@ public class IntegrationSettingsController {
                                    List<FieldVO> fields) {
     }
 
+    /** Settings of all plugins, with secrets masked. */
     @GetMapping("/plugins")
     public R<List<PluginSettingsVO>> plugins() {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.READ);
@@ -97,6 +98,7 @@ public class IntegrationSettingsController {
         return R.ok(out);
     }
 
+    /** Saves plugin settings after validating each value; every change is audited. */
     @PutMapping("/plugins/{pluginCode}")
     public R<PluginSettingsVO> save(@PathVariable String pluginCode, @RequestBody Map<String, String> values) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.MANAGE_PERM);

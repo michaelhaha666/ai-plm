@@ -112,6 +112,7 @@ function openEdit(e) {
   formVisible.value = true
 }
 
+/** Sends only the range fields of the selected type; leftovers of another type would be stored as well. */
 async function submit() {
   const f = form.value
   const payload = {

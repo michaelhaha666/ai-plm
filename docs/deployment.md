@@ -143,7 +143,7 @@ cat tools/backup-cron.sh             # 放进 crontab 的定时壳
 |---|---|
 | 应用活着 | `curl http://127.0.0.1:18082/actuator/health` → `{"status":"UP"}` |
 | 迁移是否成功 | 查 `flyway_schema_history`，`success=1` 且 `installed_rank` 连续 |
-| 表是否建全 | 空库首次启动应为 **96 张业务表**（另有 `flyway_schema_history`） |
+| 表是否建全 | 空库首次启动应为 **121 张业务表**（另有 `flyway_schema_history`） |
 | 容器日志 | `docker compose -f docker-compose.prod.yml logs -f app` |
 | 端口是否被占 | Windows 上看 `jcmd -l` 找 Java 进程，不要只依赖 `netstat -ano`（会漏报） |
 
@@ -160,4 +160,4 @@ cat tools/backup-cron.sh             # 放进 crontab 的定时壳
 | `docker compose up -d`（真实起容器） | **未实测** | 当前环境 Docker daemon 未启动 |
 | `docker compose -f docker-compose.prod.yml config` | 语法合法 | `config --quiet` 退出码 0 |
 | `docker-compose.tls/s3/minio/observability/backup` 的**运行时**行为 | **未实测** | 需要证书 / 对象存储 / 监控栈，当前环境不具备 |
-| 空库 → 96 张表、演示账号登录、建物料/建 BOM/建 ECR/建文档 | **已实测通过** | 用本机 MySQL 8.0 起独立实例，完整走通，细节见 [quickstart](quickstart.md) |
+| 空库 → 121 张表、演示账号登录、建物料/建 BOM/建 ECR/建文档 | **已实测通过** | 用本机 MySQL 8.0 起独立实例，完整走通，细节见 [quickstart](quickstart.md) |

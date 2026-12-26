@@ -1,5 +1,9 @@
 package com.aiplm.plm.web.controller;
 
+import com.aiplm.plm.common.constant.UserContext;
+import com.aiplm.plm.common.constant.PermBits;
+import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.common.model.R;
 import com.aiplm.plm.core.dto.PartUsageStatVO;
 import com.aiplm.plm.core.dto.RebuildUsageCmd;
@@ -27,13 +31,16 @@ import java.util.List;
 public class UsageStatController {
 
     private final PartUsageStatService service;
+    private final AclService aclService;
 
-    public UsageStatController(PartUsageStatService service) {
+    public UsageStatController(PartUsageStatService service, AclService aclService) {
         this.service = service;
+        this.aclService = aclService;
     }
 
     @GetMapping("/parts/{partId}")
     public R<PartUsageStatVO> stat(@PathVariable Long partId) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.PART, PermBits.READ);
         return R.ok(service.stat(partId));
     }
 
@@ -44,6 +51,7 @@ public class UsageStatController {
     @GetMapping("/top")
     public R<List<PartUsageStatVO>> top(@RequestParam(defaultValue = "20") int limit,
                                         @RequestParam(defaultValue = "false") boolean onlyGeneral) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.PART, PermBits.READ);
         return R.ok(service.top(limit, onlyGeneral));
     }
 

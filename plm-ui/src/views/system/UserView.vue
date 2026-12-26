@@ -8,6 +8,10 @@ import { toastError } from '@/api/request'
 import { fmtTime } from '@/utils/labels'
 import { useAuthStore } from '@/stores/auth'
 
+/**
+ * Users and organisations: create and edit accounts, assign roles, lock or disable, and reset passwords.
+ * Accounts are never deleted here because history refers to them.
+ */
 const ai = useAiStatus()
 ai.load()
 /** AI 建议角色（签字位 PERM_CHANGE，上限 L2）：按岗位描述在已有角色里挑 → 草稿；确认才改角色。不含管理员角色、不能给自己 */
@@ -22,6 +26,7 @@ function openRoleSuggest(row) {
   roleRes.value = null
   roleDlg.value = true
 }
+/** Creates a draft only; roles change after it is confirmed. */
 async function runRoleSuggest() {
   if (!roleJob.value.trim()) {
     ElMessage.warning('写一两句岗位描述')
@@ -156,6 +161,7 @@ async function resetPwd(u) {
 }
 
 // ---------------- 新建组织 ----------------
+/** Creates an organisation below the selected one, or at the top level. */
 async function createOrg() {
   const parent = orgs.value.find((o) => o.id === selectedOrg.value)
   try {
@@ -173,6 +179,7 @@ async function createOrg() {
   }
 }
 
+/** Used to keep administrators from locking or disabling themselves. */
 const isSelf = (u) => u.id === auth.user?.id
 
 onMounted(async () => {

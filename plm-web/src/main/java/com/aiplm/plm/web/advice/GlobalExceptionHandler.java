@@ -1,5 +1,9 @@
 package com.aiplm.plm.web.advice;
 
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import com.aiplm.plm.common.exception.BizException;
 import com.aiplm.plm.common.exception.ErrorCode;
 import com.aiplm.plm.common.model.R;
@@ -113,6 +117,20 @@ public class GlobalExceptionHandler {
     public R<Void> handleMultipart(MultipartException e) {
         log.warn("multipart 解析失败: {}", e.getMessage());
         return R.fail(ErrorCode.PARAM_INVALID.getCode(), "上传请求格式不正确（缺少文件或请求体不完整）");
+    }
+
+    /** Unknown URL. A client mistake, so it must not be logged or reported as an internal error. */
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public R<Void> handleUnknownPath(Exception e) {
+        log.debug("unknown path: {}", e.getMessage());
+        return R.fail(ErrorCode.NOT_FOUND.getCode(), "接口不存在");
+    }
+
+    /** Wrong HTTP method or content type for an existing URL. */
+    @ExceptionHandler({HttpRequestMethodNotSupportedException.class, HttpMediaTypeNotSupportedException.class})
+    public R<Void> handleWrongRequestShape(Exception e) {
+        log.warn("unsupported request: {}", e.getMessage());
+        return R.fail(ErrorCode.PARAM_INVALID.getCode(), "请求方法或内容类型不正确：" + e.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

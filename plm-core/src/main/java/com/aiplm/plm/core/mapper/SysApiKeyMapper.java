@@ -5,6 +5,7 @@ import com.aiplm.plm.core.domain.SysApiKey;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
 
+/** Data access for {@code sys_api_key}. */
 public interface SysApiKeyMapper extends BaseMapper<SysApiKey> {
 
     /**

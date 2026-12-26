@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
+/** Data access for {@code sys_user_role}. */
 public interface SysUserRoleMapper extends BaseMapper<SysUserRole> {
 
     /** 取某用户全部角色 id。ACL 判定时用来把 ROLE 类授权展开成具体主体 */

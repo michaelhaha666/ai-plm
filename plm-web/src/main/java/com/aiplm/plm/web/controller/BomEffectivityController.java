@@ -1,5 +1,9 @@
 package com.aiplm.plm.web.controller;
 
+import com.aiplm.plm.common.constant.UserContext;
+import com.aiplm.plm.common.constant.PermBits;
+import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.common.model.R;
 import com.aiplm.plm.core.dto.EffectivityQuery;
 import com.aiplm.plm.core.dto.EffectivityVO;
@@ -30,9 +34,11 @@ import java.util.List;
 public class BomEffectivityController {
 
     private final EffectivityService effectivityService;
+    private final AclService aclService;
 
-    public BomEffectivityController(EffectivityService effectivityService) {
+    public BomEffectivityController(EffectivityService effectivityService, AclService aclService) {
         this.effectivityService = effectivityService;
+        this.aclService = aclService;
     }
 
     @PostMapping
@@ -49,6 +55,7 @@ public class BomEffectivityController {
     @GetMapping
     public R<List<EffectivityVO>> listByTarget(@RequestParam String targetType,
                                                @RequestParam Long targetId) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.READ);
         return R.ok(effectivityService.listByTarget(targetType, targetId));
     }
 
@@ -70,6 +77,7 @@ public class BomEffectivityController {
     @GetMapping("/unit-audit")
     public R<EffectivityService.EffectivityAuditVO> unitAudit(
             @RequestParam(required = false, defaultValue = "20") int limit) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.READ);
         return R.ok(effectivityService.unitAudit(limit));
     }
 

@@ -257,6 +257,7 @@ public class MdProdSiteServiceImpl implements MdProdSiteService {
         usage.merge(c, 1L, Long::sum);
     }
 
+    /** Builds the site tree with its lines. Lines whose site is missing are still listed. */
     private List<SiteNode> buildTree(List<MdProdSite> all, Map<String, Long> usage) {
         Map<String, List<MdProdSite>> linesByParent = new HashMap<>();
         List<MdProdSite> sites = new ArrayList<>();

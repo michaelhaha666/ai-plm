@@ -31,8 +31,10 @@ const KIND = {
   QTY_OUTLIER: '用量反常', MISSING_COMPANION: '疑似漏件', MATERIAL_MISMATCH: '材质与件不符'
 }
 const ORDER = { HIGH: 0, MEDIUM: 1, LOW: 2 }
+/** Most severe findings first. */
 const rows = computed(() => [...(result.value?.anomalies || [])].sort((a, b) => ORDER[a.level] - ORDER[b.level]))
 
+/** Runs on demand only; a result belongs to one structure and is cleared when that changes. */
 async function run() {
   loading.value = true
   error.value = ''

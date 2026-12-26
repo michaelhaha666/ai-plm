@@ -55,6 +55,10 @@ public final class RuleExpr {
         return true;
     }
 
+    /**
+     * Evaluates one term without a top-level and/or: negation, set membership, length, ancestor
+     * check or comparison.
+     */
     private static boolean evalTerm(String term, Map<String, Object> env) {
         if (term.isEmpty()) {
             return true;
@@ -121,6 +125,10 @@ public final class RuleExpr {
         return Math.min(a, b);
     }
 
+    /**
+     * Compares a field with {@code null}, {@code root}, another field of the row, or a literal, in
+     * that order.
+     */
     private static boolean compare(Object lhs, String rhs, Map<String, Object> env) {
         if ("null".equals(rhs)) {
             return isEmpty(lhs);
@@ -149,6 +157,7 @@ public final class RuleExpr {
         return a.equalsIgnoreCase(b);
     }
 
+    /** Evaluates {@code len <op> n} on the length of the current value. */
     private static boolean evalLen(String term, Map<String, Object> env) {
         Object v = env.get("len");
         int len = v == null ? 0 : Integer.parseInt(String.valueOf(v));
@@ -171,6 +180,10 @@ public final class RuleExpr {
         return false;
     }
 
+    /**
+     * True if any ancestor category is in the given list; false when the caller supplied no ancestor
+     * chain.
+     */
     private static boolean evalAnyAncestor(String rhs, Map<String, Object> env) {
         Object ancestors = env.get("ancestorCategories");
         if (!(ancestors instanceof Collection<?> chain)) {
@@ -246,6 +259,7 @@ public final class RuleExpr {
 
     // ------------------------------------------------------------------
 
+    /** Splits by {@code sep}, ignoring separators inside brackets. */
     private static List<String> splitTopLevel(String s, String sep) {
         List<String> out = new ArrayList<>();
         int depth = 0;
@@ -266,6 +280,7 @@ public final class RuleExpr {
         return out;
     }
 
+    /** Parses {@code [A, B]} into its items. */
     static List<String> bracketList(String s) {
         List<String> out = new ArrayList<>();
         String t = s.trim();

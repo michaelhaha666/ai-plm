@@ -28,6 +28,7 @@ const AUTH_TYPES = [
   { value: 'TOKEN', label: 'Token' }
 ]
 
+/** The seed data contains sample addresses; they must not look like a real configuration. */
 function isPlaceholderUrl(u) {
   return !u || u.startsWith('file://')
 }
@@ -60,6 +61,7 @@ async function load() {
   }
 }
 
+/** Saves the ERP connection. An empty secret field keeps the stored secret. */
 async function saveErp() {
   const f = erpForm.value
   if (f.exchangeType === 'API' && !f.baseUrl) return ElMessage.warning('接口直连需要填写 ERP 接口地址')

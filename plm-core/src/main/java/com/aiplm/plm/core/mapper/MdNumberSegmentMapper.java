@@ -19,6 +19,13 @@ public interface MdNumberSegmentMapper extends BaseMapper<MdNumberSegment> {
     @Select("SELECT current_value FROM md_number_segment WHERE id = #{id} FOR UPDATE")
     Long lockCurrentValue(@Param("id") Long id);
 
+    /**
+     * Reads the period key as a locking read. A plain select would return the transaction snapshot,
+     * which can be older than the row lock.
+     */
+    @Select("SELECT reset_key FROM md_number_segment WHERE id = #{id} FOR UPDATE")
+    String lockResetKey(@Param("id") Long id);
+
     @Update("UPDATE md_number_segment SET current_value = #{value} WHERE id = #{id}")
     int updateCurrentValue(@Param("id") Long id, @Param("value") Long value);
 

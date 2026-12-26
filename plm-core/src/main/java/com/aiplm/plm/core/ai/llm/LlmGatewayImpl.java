@@ -18,6 +18,10 @@ import org.springframework.util.StringUtils;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Single exit to language models. It selects a model by data level, enforces the budget and
+ * records every call.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -67,6 +71,10 @@ public class LlmGatewayImpl implements LlmGateway {
 
     // ------------------------------------------------------------------
 
+    /**
+     * Picks the model registered for the given data level and checks that it is usable. If not,
+     * {@code problem} holds the reason.
+     */
     private Selected select(String dataLevel) {
         Selected s = new Selected();
         s.level = StringUtils.hasText(dataLevel) ? dataLevel.trim().toUpperCase() : null;

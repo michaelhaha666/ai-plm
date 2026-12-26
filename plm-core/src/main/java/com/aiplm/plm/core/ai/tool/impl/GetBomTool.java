@@ -100,6 +100,7 @@ public class GetBomTool implements AiTool {
                 + depth + " 层共 " + lines.size() + " 行。depth=1 为直接子件。");
     }
 
+    /** Flattens the tree depth-first; {@code depth} keeps the hierarchy. */
     private static void flatten(List<BomTreeNodeVO> nodes, List<Map<String, Object>> out) {
         if (nodes == null) {
             return;

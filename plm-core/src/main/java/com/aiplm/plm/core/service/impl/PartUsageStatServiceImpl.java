@@ -247,6 +247,7 @@ public class PartUsageStatServiceImpl implements PartUsageStatService {
         return result;
     }
 
+    /** Parts to recalculate: the given ids, a classification subtree, or all. */
     private List<Long> resolveScope(long tenantId, RebuildUsageCmd cmd) {
         if (cmd != null && cmd.partIds() != null && !cmd.partIds().isEmpty()) {
             List<Long> ids = new ArrayList<>();
@@ -309,6 +310,7 @@ public class PartUsageStatServiceImpl implements PartUsageStatService {
         return new Threshold(DEFAULT_THRESHOLD, "DEFAULT");
     }
 
+    /** Adds whether the figures are outdated and why the part counts as general or not. */
     private PartUsageStatVO toVO(PartUsageStat row, int threshold, long tenantId) {
         int modelCount = row.getModelCount() == null ? 0 : row.getModelCount();
         boolean general = Boolean.TRUE.equals(row.getIsGeneralPart());

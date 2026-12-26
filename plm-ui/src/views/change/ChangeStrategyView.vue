@@ -39,6 +39,7 @@ async function load() {
   }
 }
 
+/** Strategies are dictionary entries, so switching one means updating its entry. */
 async function toggleDict(row, enabled) {
   if (!row.dictId) return
   saving.value = row.code
@@ -68,6 +69,7 @@ async function rename(row) {
   }
 }
 
+/** Adds a dictionary entry. A strategy without code behind it is listed as "not implemented". */
 async function create() {
   if (!form.value.dictCode.trim()) return ElMessage.warning('先填策略码')
   creating.value = true

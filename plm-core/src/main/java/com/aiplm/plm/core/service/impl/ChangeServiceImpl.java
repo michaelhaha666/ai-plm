@@ -674,7 +674,12 @@ public class ChangeServiceImpl implements ChangeService {
         String action = cmd.action().trim().toUpperCase();
 
         try (var scope = auditService.scope()) {
-            ChangeItem item = loadItem(id);
+            if (ACT_IMPLEMENT.equals(action)) {
+                // Implementing means revising the affected objects. Moving only the state would let an ECO
+                // be verified and closed without a single object having changed.
+                throw new BizException(ErrorCode.CHANGE_TRANSITION_DENIED, "执行变更请使用「执行」操作，不能只改状态");
+            }
+            ChangeItem item = loadItemForUpdate(id);
             TransitionRule rule = ruleOf(action);
             String from = item.getStateCode();
             if (!rule.from().contains(from)) {
@@ -727,11 +732,12 @@ public class ChangeServiceImpl implements ChangeService {
             // UC-CHG-03 AC-3：取消则全部解锁。
             // ★ 锁跟着变更单的生命周期走 —— 单子没了锁还留着，
             //   用户就永远改不了那个零件，而且查不出是谁锁的（单据已经取消了）。
-            if ("CANCELLED".equals(rule.to())) {
+            // Closing releases the locks too, exactly as verify(pass) does.
+            if ("CANCELLED".equals(rule.to()) || "CLOSED".equals(rule.to())) {
                 int unlocked = affectedMapper.unlockAll(item.getId());
                 if (unlocked > 0) {
                     writeLog(item.getId(), null, "UNLOCK", null, null, null, null,
-                            kv("count", unlocked, "by", "CANCEL"));
+                            kv("count", unlocked, "by", action));
                 }
             }
 
@@ -740,6 +746,7 @@ public class ChangeServiceImpl implements ChangeService {
             if ("CLOSED".equals(rule.to()) && ECO.equals(item.getChangeType())) {
                 recallSupersededCopies(item);
                 integrationService.enqueueChangeClose(item.getId());
+                refreshSnapshotsAfterCommit(item);
             }
             auditService.human("CHANGE_" + action, "CHANGE", item.getId(), item.getChangeNo(),
                     kv("from", from, "to", rule.to(), "comment", cmd.comment(), "generatedEco", generatedEcoNo));
@@ -890,7 +897,7 @@ public class ChangeServiceImpl implements ChangeService {
         long userId = UserContext.get();
 
         try (var scope = auditService.scope()) {
-            ChangeItem item = loadItem(changeId);
+            ChangeItem item = loadItemForUpdate(changeId);
             // 只有 ECO 能执行：ECR 是"要不要改"，ECO 才是"改"。
             // 允许对 ECR 直接执行等于跳过"由谁批准改"这一步。
             if (!ECO.equals(item.getChangeType())) {
@@ -1079,7 +1086,7 @@ public class ChangeServiceImpl implements ChangeService {
         }
         boolean pass = Boolean.TRUE.equals(cmd.pass());
         try (var scope = auditService.scope()) {
-            ChangeItem item = loadItem(changeId);
+            ChangeItem item = loadItemForUpdate(changeId);
             String action = pass ? ACT_CLOSE : ACT_REWORK;
             TransitionRule rule = ruleOf(action);
             String from = item.getStateCode();
@@ -1242,7 +1249,7 @@ public class ChangeServiceImpl implements ChangeService {
         }
         long userId = UserContext.get();
         try (var scope = auditService.scope()) {
-            ChangeItem ecr = loadItem(ecrId);
+            ChangeItem ecr = loadItemForUpdate(ecrId);
             if (!ECR.equals(ecr.getChangeType())) {
                 throw new BizException(ErrorCode.CHANGE_TRANSITION_DENIED,
                         "快车道只能从变更申请（ECR）进入：它省掉的是评审，ECO 已经批准过了");
@@ -1305,7 +1312,7 @@ public class ChangeServiceImpl implements ChangeService {
         }
         long userId = UserContext.get();
         try (var scope = auditService.scope()) {
-            ChangeItem item = loadItem(ecoId);
+            ChangeItem item = loadItemForUpdate(ecoId);
             if (!CS_PENDING.equals(item.getCountersignState())) {
                 throw new BizException(ErrorCode.COUNTERSIGN_NOT_PENDING,
                         item.getChangeNo() + " 没有待补签的记录（当前 " + item.getCountersignState() + "）");
@@ -1464,6 +1471,7 @@ public class ChangeServiceImpl implements ChangeService {
         return size <= 0 ? 0 : (total + size - 1) / size;
     }
 
+    /** Converts one action log row. */
     private ChangeLogVO toLogVO(ChangeActionLog r, String changeNo, String changeTitle, Map<Long, String> ops) {
         Long op = r.getOperatorId();
         return new ChangeLogVO(
@@ -1618,6 +1626,7 @@ public class ChangeServiceImpl implements ChangeService {
         }
     }
 
+    /** Emergency data of a change, or null for a normal one. */
     private EmergencyVO emergencyOf(ChangeItem i) {
         if (!Boolean.TRUE.equals(i.getEmergency())) {
             return null;
@@ -1762,6 +1771,7 @@ public class ChangeServiceImpl implements ChangeService {
     // 内部：装配与查询
     // ==================================================================
 
+    /** Builds the detail view with affected items, links, logs and warnings. */
     private ChangeDetailVO buildDetail(ChangeItem item) {
         List<ChangeAffectedItem> affected = affectedMapper.selectList(Wrappers.<ChangeAffectedItem>lambdaQuery()
                 .eq(ChangeAffectedItem::getChangeId, item.getId())
@@ -1841,6 +1851,7 @@ public class ChangeServiceImpl implements ChangeService {
         return new NamePair(m.get(authorId), m.get(assigneeId));
     }
 
+    /** Converts affected items with batch lookups for each target type. */
     private List<AffectedItemVO> toAffectedVOs(List<ChangeAffectedItem> rows) {
         if (rows.isEmpty()) {
             return List.of();
@@ -1970,6 +1981,7 @@ public class ChangeServiceImpl implements ChangeService {
                 : partRevisionInfo(List.of(id)).get(id);
     }
 
+    /** Code, name and state of part revisions by id. */
     private Map<Long, TargetInfo> partRevisionInfo(Collection<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return Map.of();
@@ -1992,6 +2004,7 @@ public class ChangeServiceImpl implements ChangeService {
         return out;
     }
 
+    /** Code, name and state of document revisions by id. */
     private Map<Long, TargetInfo> docRevisionInfo(Collection<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return Map.of();
@@ -2055,6 +2068,7 @@ public class ChangeServiceImpl implements ChangeService {
                         (a, b) -> a));
     }
 
+    /** ECR numbers that reference each issue. */
     private Map<Long, List<String>> ecrNosOfIssues(Collection<Long> issueIds) {
         if (issueIds == null || issueIds.isEmpty()) {
             return Map.of();
@@ -2226,6 +2240,19 @@ public class ChangeServiceImpl implements ChangeService {
     }
 
     private ChangeItem loadItem(Long id) {
+        return loadItem(id, false);
+    }
+
+    /**
+     * Loads the change and locks its row until the transaction ends. Every method that checks the state
+     * and then moves it must use this: with a plain read, two concurrent approvals both see SUBMITTED
+     * and each of them creates an ECO.
+     */
+    private ChangeItem loadItemForUpdate(Long id) {
+        return loadItem(id, true);
+    }
+
+    private ChangeItem loadItem(Long id, boolean forUpdate) {
         if (id == null) {
             throw new BizException(ErrorCode.CHANGE_NOT_FOUND, "变更单不存在");
         }
@@ -2233,13 +2260,15 @@ public class ChangeServiceImpl implements ChangeService {
         ChangeItem item = itemMapper.selectOne(Wrappers.<ChangeItem>lambdaQuery()
                 .eq(ChangeItem::getId, id)
                 .eq(ChangeItem::getTenantId, tenantId)
-                .eq(ChangeItem::getDeletedAt, 0L));
+                .eq(ChangeItem::getDeletedAt, 0L)
+                .last(forUpdate, "FOR UPDATE"));
         if (item == null) {
             throw new BizException(ErrorCode.CHANGE_NOT_FOUND, "变更单不存在：" + id);
         }
         return item;
     }
 
+    /** Appends one row to the change log. */
     private void writeLog(Long changeId, Long affectedItemId, String action, String fromState, String toState,
                           String targetType, Long targetId, Map<String, Object> detail) {
         long tenantId = TenantContext.get();

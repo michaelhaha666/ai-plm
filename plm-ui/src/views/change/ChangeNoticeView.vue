@@ -7,6 +7,8 @@ import { useAiStatus } from '@/modules/aiStatus'
 import { toastError } from '@/api/request'
 import { fmtDate, fmtTime } from '@/utils/labels'
 import { useAuthStore } from '@/stores/auth'
+import NoticePrintDialog from './NoticePrintDialog.vue'
+import { STOCK_POLICIES } from './noticeHtml'
 
 /**
  * 变更通知单（UC-CHG-06）—— 变更生效之后对外发布的那一张纸。
@@ -66,6 +68,8 @@ const STATE = { DRAFT: '草稿', ISSUED: '已发布', PARTIAL: '部分签收', C
 const STATE_TYPE = { DRAFT: 'info', ISSUED: 'primary', PARTIAL: 'warning', CLOSED: 'success' }
 const ACK = { PENDING: '未发出', SENT: '已送达', READ: '已阅读', ACKED: '已签收', FAILED: '发送失败' }
 const ACK_TYPE = { PENDING: 'info', SENT: 'primary', READ: 'warning', ACKED: 'success', FAILED: 'danger' }
+
+const printOpen = ref(false)
 
 function blank() {
   return {
@@ -442,7 +446,7 @@ onMounted(async () => {
               <span v-if="effectivity.effectiveFrom" class="eff">自 <b>{{ fmtDate(effectivity.effectiveFrom) || effectivity.effectiveFrom }}</b> 起</span>
               <span v-if="effectivity.fromSerial" class="eff">序列号 <b>{{ effectivity.fromSerial }}</b> 起</span>
               <span v-if="effectivity.fromBatch" class="eff">批次 <b>{{ effectivity.fromBatch }}</b> 起</span>
-              <span v-if="effectivity.stockPolicy" class="eff">旧件处理：{{ effectivity.stockPolicy }}</span>
+              <span v-if="effectivity.stockPolicy" class="eff">旧件处理：{{ STOCK_POLICIES[effectivity.stockPolicy] || effectivity.stockPolicy }}</span>
             </template>
             <span v-else class="muted">{{ notice.effectivityJson }}</span>
           </el-descriptions-item>
@@ -453,6 +457,7 @@ onMounted(async () => {
 
         <div class="btns">
           <el-button v-if="isDraft" type="primary" :loading="acting === 'issue'" @click="doIssue">发布通知单</el-button>
+          <el-button data-test="notice-print-open" @click="printOpen = true">打印</el-button>
           <el-button v-if="!isDraft" @click="exportUnacked">导出未签收清单</el-button>
           <span v-if="isDraft" class="muted">草稿对收件人不可见；发布后逐个收件人各自成败，一个送不到不影响其他人</span>
         </div>
@@ -503,6 +508,8 @@ onMounted(async () => {
       </template>
     </el-drawer>
 
+    <NoticePrintDialog v-model="printOpen" :notice="notice" />
+
     <!-- 新建 -->
     <el-dialog v-model="createDlg" :title="'新建变更通知单 · ' + (eco?.changeNo || '')" width="720">
       <el-form label-width="110px">
@@ -521,9 +528,7 @@ onMounted(async () => {
             <el-input v-model="form.fromSerial" placeholder="起始序列号（可选）" />
             <el-input v-model="form.fromBatch" placeholder="起始批次（可选）" />
             <el-select v-model="form.stockPolicy" placeholder="旧件处理（可选）" clearable>
-              <el-option label="用完为止" value="USE_UP" />
-              <el-option label="立即停用" value="SCRAP" />
-              <el-option label="返工后使用" value="REWORK" />
+              <el-option v-for="(l, k) in STOCK_POLICIES" :key="k" :label="l" :value="k" />
             </el-select>
           </div>
           <div class="muted">至少填一项。通知单的本质是「从什么时候起照新版本做」—— 争议争的正是这一句</div>

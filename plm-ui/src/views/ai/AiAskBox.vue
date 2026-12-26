@@ -27,6 +27,7 @@ const busy = ref(false)
 const res = ref(null)
 const error = ref('')
 
+/** Sends the question, prefixed with the page context so that "this part" can be resolved. */
 async function ask() {
   if (!q.value.trim()) return
   busy.value = true

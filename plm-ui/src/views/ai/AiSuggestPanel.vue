@@ -54,6 +54,7 @@ async function run() {
   }
 }
 
+/** Adopts the chosen candidates by index; the parent receives both the receipts and the candidates. */
 async function adopt(indices) {
   if (!indices.length) return
   busy.value = true
@@ -69,6 +70,7 @@ async function adopt(indices) {
   }
 }
 
+/** Records the rejection, which counts towards the acceptance rate. */
 async function dismiss() {
   busy.value = true
   try {

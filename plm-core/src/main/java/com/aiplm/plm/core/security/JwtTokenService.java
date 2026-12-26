@@ -41,6 +41,7 @@ public class JwtTokenService {
 
     private SecretKey key;
 
+    /** Refuses to start without a sufficiently long secret. */
     @PostConstruct
     void init() {
         String secret = props.getJwtSecret();

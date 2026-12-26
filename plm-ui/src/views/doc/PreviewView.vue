@@ -1,5 +1,7 @@
 <script setup>
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
+import { MODEL_FORMATS } from '@/utils/modelFormats'
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { docApi } from '@/api'
 import { getToken, toastError } from '@/api/request'
@@ -29,6 +31,7 @@ import PdfSignViewer from '@/components/PdfSignViewer.vue'
  *   签章数据拉不到（能力未开 / 无权限 / 文档无签章）时静默无章，
  *   不阻断预览本身 —— 叠加是增强，不是预览的前置条件。
  */
+const route = useRoute()
 const docs = ref([])
 const docId = ref('')
 const info = ref(null)
@@ -42,7 +45,6 @@ const signatures = ref([])
  * 浏览器没有内置的 glTF/STL 阅读器，iframe 只会下载一个文件或显示空白。
  * 判定按后端返回的 format（它是"预览产物"的格式，不是源文件扩展名）。
  */
-const MODEL_FORMATS = ['GLB', 'GLTF', 'OBJ', 'STL']
 const isModel = computed(() => MODEL_FORMATS.includes((info.value?.format || '').toUpperCase()))
 const isPdf = computed(() => (info.value?.format || '').toUpperCase() === 'PDF')
 
@@ -115,7 +117,22 @@ function release() {
   }
 }
 
-onMounted(loadDocs)
+/** The detail page links here with ?docId= */
+async function openLinked(id) {
+  if (!id) return
+  if (!docs.value.some((d) => String(d.id) === id)) {
+    const h = (await docApi.detail(id).catch(() => null))?.header
+    if (h) docs.value.unshift({ id, docNumber: h.docNumber, name: h.name })
+  }
+  docId.value = id
+  preview()
+}
+
+onMounted(async () => {
+  await loadDocs()
+  openLinked(String(route.query.docId || ''))
+})
+watch(() => route.query.docId, (id) => openLinked(String(id || '')))
 onBeforeUnmount(release)
 </script>
 

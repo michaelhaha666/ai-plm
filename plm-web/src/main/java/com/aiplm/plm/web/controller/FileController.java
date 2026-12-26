@@ -90,6 +90,15 @@ public class FileController {
     }
 
     /**
+     * Gate for every endpoint that exposes a file or something derived from it: file READ permission
+     * plus the classification of each document that owns the file.
+     */
+    private void requireFileReadable(Long fileId) {
+        docSecurityService.requireFilePermission(fileId);
+        docSecurityService.requireReadableByFile(fileId);
+    }
+
+    /**
      * 上传。
      *
      * <p><b>不再调用 {@code file.getBytes()}</b>：那一句会把整个文件读进堆内存，
@@ -142,7 +151,8 @@ public class FileController {
      */
     @GetMapping("/{fileId}/preview-job")
     public R<ConversionJobVO> previewJob(@PathVariable Long fileId) {
-        ConversionJobVO job = conversionService.enqueueForPreview(fileId);
+        requireFileReadable(fileId);
+        ConversionJobVO job = conversionService.requestPreview(fileId);
         return R.ok(job);
     }
 
@@ -165,7 +175,7 @@ public class FileController {
             @PathVariable Long fileId,
             @RequestParam(defaultValue = "false") boolean inline) {
 
-        aclService.requireDomainPerm(UserContext.get(), AclTargets.FILE, PermBits.READ);
+        docSecurityService.requireFilePermission(fileId);
         VaultFile meta = vaultFileService.require(fileId);
         // ★ 下载是所有读出口里最大的一个，之前却是唯一没做密级校验的：
         //   预览、打印、发放都调了 requireReadable，唯独下载只查 FILE/READ。
@@ -208,12 +218,17 @@ public class FileController {
     /** 提交转换任务：提交即返回（异步），无转换器时状态直接是 UNSUPPORTED */
     @PostMapping("/conversions")
     public R<ConversionJobVO> submit(@Valid @RequestBody SubmitConversionCmd cmd) {
+        requireFileReadable(cmd.sourceFileId());
         return R.ok(conversionService.submit(cmd));
     }
 
     @GetMapping("/conversions/{jobId}")
     public R<ConversionJobVO> conversion(@PathVariable Long jobId) {
-        return R.ok(conversionService.get(jobId));
+        // Permission first, so that callers without it cannot probe which job ids exist.
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.FILE, PermBits.READ);
+        ConversionJobVO job = conversionService.get(jobId);
+        requireFileReadable(job.sourceFileId());
+        return R.ok(job);
     }
 
     /**
@@ -242,17 +257,21 @@ public class FileController {
     @GetMapping("/conversions")
     public R<List<ConversionJobVO>> conversionsByOwner(@RequestParam String ownerType,
                                                        @RequestParam Long ownerId) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.FILE, PermBits.READ);
         return R.ok(conversionService.listByOwner(ownerType, ownerId));
     }
 
     /** 登记了转换器插件之后补跑一批积压（运维端点） */
     @PostMapping("/conversions/process-pending")
     public R<Map<String, Integer>> processPending(@RequestParam(defaultValue = "50") int batchSize) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.FILE, PermBits.UPDATE);
         return R.ok(Map.of("processed", conversionService.processPending(batchSize)));
     }
 
     @PostMapping("/conversions/{jobId}/retry")
     public R<ConversionJobVO> retry(@PathVariable Long jobId) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.FILE, PermBits.READ);
+        requireFileReadable(conversionService.get(jobId).sourceFileId());
         return R.ok(conversionService.retry(jobId));
     }
 
@@ -264,6 +283,7 @@ public class FileController {
      */
     @PostMapping("/conversions/rescan")
     public R<ConversionRescanResultVO> rescan(@RequestBody(required = false) JsonNode b) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.FILE, PermBits.UPDATE);
         List<String> states = null;
         JsonNode s = b == null ? null : b.get("states");
         if (s != null && s.isArray()) {
@@ -292,6 +312,7 @@ public class FileController {
     public ResponseEntity<byte[]> watermarkTest(@PathVariable Long fileId,
                                                 @RequestParam(required = false) String text,
                                                 @RequestParam(required = false) String metaJson) throws Exception {
+        requireFileReadable(fileId);
         byte[] source = vaultFileService.read(fileId);
         String meta = metaJson != null ? metaJson
                 : "{\"text\":\"" + (text == null ? "PLM-CONFIDENTIAL" : text.replace("\"", ""))

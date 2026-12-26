@@ -245,6 +245,10 @@ public class AiImportMapService {
                               List<Candidate> candidates, List<String> sample) {
     }
 
+    /**
+     * Lists every column to map: the template's columns first, then columns that exist only in the
+     * customer's file.
+     */
     private List<ColumnPlan> planColumns(ImportTemplate tpl, Map<String, String> headers,
                                          Map<String, List<String>> samples) {
         List<ColumnPlan> out = new ArrayList<>();
@@ -364,6 +368,7 @@ public class AiImportMapService {
         return m;
     }
 
+    /** One warning for each required field that no column is mapped to. */
     private List<String> warnUnmappedRequired(ImportTemplate tpl, List<ColumnMap> columns) {
         Map<String, String> mapped = new LinkedHashMap<>();
         for (ColumnMap c : columns) {
@@ -432,6 +437,10 @@ public class AiImportMapService {
                {"mapping": {"A": "partNumber", "B": "name", "C": "UNASSIGNED"}}
             """;
 
+    /**
+     * Builds the model input: template fields plus header, samples and candidates for each column,
+     * limited to {@code MAX_COLS_TO_MODEL}.
+     */
     private String userMessage(ImportTemplate tpl, List<ColumnPlan> plans, Map<String, String> fields) {
         ObjectNode root = objectMapper.createObjectNode();
         root.put("templateCode", tpl.tplCode);

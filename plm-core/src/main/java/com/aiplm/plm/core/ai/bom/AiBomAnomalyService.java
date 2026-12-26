@@ -124,6 +124,10 @@ public class AiBomAnomalyService {
                          String promptVersion, long durationMs) {
     }
 
+    /**
+     * Checks one BOM for suspicious lines: fixed rules first, then comparison with other released
+     * BOMs. The model only comments on findings; it cannot add or remove any.
+     */
     public Result check(Long structureId) {
         capabilityService.requireEffective(CAP);
         aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.READ);
@@ -237,6 +241,10 @@ public class AiBomAnomalyService {
     // RULE
     // ==================================================================
 
+    /**
+     * Checks that need no history: non-positive or fractional quantities, unit mismatches and
+     * repeated children.
+     */
     static void rules(List<BomLineVO> lines, List<Anomaly> out) {
         Map<Long, List<BomLineVO>> byChild = new LinkedHashMap<>();
         for (BomLineVO l : lines) {
@@ -277,6 +285,10 @@ public class AiBomAnomalyService {
     // STAT
     // ==================================================================
 
+    /**
+     * Flags a quantity that is far from what other parents use for the same child. Only rows with
+     * the same unit are compared.
+     */
     private void quantityOutliers(long tenantId, String viewCode, long parentPartId, List<BomLineVO> lines,
                                   Collection<Long> childIds, List<Anomaly> out) {
         Map<Long, List<Map<String, Object>>> hist = new HashMap<>();
@@ -322,6 +334,10 @@ public class AiBomAnomalyService {
         }
     }
 
+    /**
+     * Flags a part that usually appears together with a child of this BOM in similar released BOMs
+     * but is absent here.
+     */
     private void missingCompanions(long tenantId, String viewCode, long parentPartId, List<BomLineVO> lines,
                                    Collection<Long> childIds, List<Anomaly> out) {
         List<Long> peers = mapper.peerStructures(tenantId, viewCode, parentPartId, childIds, PEER_LIMIT);
@@ -387,6 +403,10 @@ public class AiBomAnomalyService {
     // AI 输入
     // ==================================================================
 
+    /**
+     * Groups the children by material code so that the model sees materials instead of thousands of
+     * lines.
+     */
     private List<Map<String, Object>> materialRows(long tenantId, List<BomLineVO> lines) {
         Set<Long> revs = new LinkedHashSet<>();
         for (BomLineVO l : lines) {

@@ -78,6 +78,7 @@ public class PlmMetrics {
         refreshLocks();
     }
 
+    /** Refreshes the number of conversion jobs in each state. */
     private void refreshConversion() {
         try {
             List<Map<String, Object>> rows = jdbc.queryForList(
@@ -105,6 +106,10 @@ public class PlmMetrics {
         }
     }
 
+    /**
+     * Refreshes the expiry of scheduled-job leases; an expired lease means the job is not running
+     * anywhere.
+     */
     private void refreshLocks() {
         try {
             List<Map<String, Object>> rows = jdbc.queryForList(

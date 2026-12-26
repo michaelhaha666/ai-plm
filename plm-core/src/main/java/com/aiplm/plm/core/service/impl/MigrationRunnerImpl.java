@@ -83,6 +83,10 @@ public class MigrationRunnerImpl implements MigrationRunner {
         }
     }
 
+    /**
+     * Runs the stages in order. After a failed stage the rest are skipped, because they depend on
+     * its data.
+     */
     private void doExecute(Long batchId) {
         SysMigrationBatch batch = batchMapper.selectById(batchId);
         if (batch == null) {

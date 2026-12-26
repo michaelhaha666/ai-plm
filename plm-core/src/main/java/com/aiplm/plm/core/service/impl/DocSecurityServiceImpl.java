@@ -1,5 +1,6 @@
 package com.aiplm.plm.core.service.impl;
 
+import com.aiplm.plm.common.constant.PermBits;
 import com.aiplm.plm.common.constant.TenantContext;
 import com.aiplm.plm.common.constant.UserContext;
 import com.aiplm.plm.common.exception.BizException;
@@ -23,6 +24,7 @@ import com.aiplm.plm.core.mapper.DocRevisionMapper;
 import com.aiplm.plm.core.mapper.SysUserMapper;
 import com.aiplm.plm.core.security.AclTargets;
 import com.aiplm.plm.core.service.AccessPolicyService;
+import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.core.service.AuditService;
 import com.aiplm.plm.core.service.CapabilityService;
 import com.aiplm.plm.core.service.DocSecurityService;
@@ -89,6 +91,7 @@ public class DocSecurityServiceImpl implements DocSecurityService {
     private final ChangeItemMapper changeItemMapper;
     private final ChangeAffectedItemMapper affectedItemMapper;
     private final AuditService auditService;
+    private final AclService aclService;
 
     @Override
     public List<SecurityLevelVO> levels() {
@@ -254,6 +257,7 @@ public class DocSecurityServiceImpl implements DocSecurityService {
         return get(docId).levelCode();
     }
 
+    /** Lowering a security level needs an approved change order; this finds and checks it. */
     private ChangeItem requireApprovedChange(String changeNo) {
         if (!org.springframework.util.StringUtils.hasText(changeNo)) {
             throw BizException.of(ErrorCode.DOC_DOWNGRADE_NEEDS_CHANGE,
@@ -348,6 +352,20 @@ public class DocSecurityServiceImpl implements DocSecurityService {
         }
     }
 
+    @Override
+    public void requireFilePermission(Long fileId) {
+        long userId = UserContext.get();
+        if (aclService.can(userId, AclTargets.FILE, 0L, PermBits.READ)) {
+            return;
+        }
+        List<Long> docIds = docIdsOwningFile(fileId);
+        boolean readable = !docIds.isEmpty() && aclService.resolvePermBitsBatch(userId, AclTargets.DOC, docIds)
+                .values().stream().allMatch(bits -> PermBits.has(bits, PermBits.READ));
+        if (!readable) {
+            aclService.requireDomainPerm(userId, AclTargets.FILE, PermBits.READ);
+        }
+    }
+
     /** 以该文件为主文件的文档 id 集合（去重）。 */
     private List<Long> docIdsOwningFile(Long fileId) {
         List<Long> revIds = iterationMapper.selectList(Wrappers.<DocIteration>lambdaQuery()
@@ -415,6 +433,7 @@ public class DocSecurityServiceImpl implements DocSecurityService {
     // 内部：取值与判定
     // ------------------------------------------------------------------
 
+    /** Whether printing needs approval: by the level itself, otherwise by policy. */
     private boolean decidePrintApproval(Doc doc, DocRevision rev, SecurityLevelVO level) {
         boolean byLevel = level != null && level.printApproval();
         if (byLevel) {
@@ -502,6 +521,10 @@ public class DocSecurityServiceImpl implements DocSecurityService {
         return doc;
     }
 
+    /**
+     * Reads a level from its dictionary entry. Broken JSON is logged and treated as having no
+     * restrictions flags.
+     */
     private SecurityLevelVO toLevel(MdDict d) {
         JsonNode ext;
         try {

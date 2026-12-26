@@ -1,5 +1,9 @@
 package com.aiplm.plm.web.controller;
 
+import com.aiplm.plm.common.constant.UserContext;
+import com.aiplm.plm.common.constant.PermBits;
+import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.common.model.R;
 import com.aiplm.plm.core.dto.DistributionVO;
 import com.aiplm.plm.core.dto.DistTargetVO;
@@ -30,9 +34,19 @@ import java.util.List;
 public class DistributionController {
 
     private final DocDistributionService service;
+    private final AclService aclService;
 
-    public DistributionController(DocDistributionService service) {
+    public DistributionController(DocDistributionService service, AclService aclService) {
         this.service = service;
+        this.aclService = aclService;
+    }
+
+    /**
+     * Permission gate for this controller. It sits here rather than in the services because jobs and
+     * other services reuse the same read methods without a signed-in user.
+     */
+    private void requireDoc(long perm) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.DOC, perm);
     }
 
     @PostMapping
@@ -73,6 +87,7 @@ public class DistributionController {
 
     @GetMapping("/{id}")
     public R<DistributionVO> get(@PathVariable Long id) {
+        requireDoc(PermBits.READ);
         return R.ok(service.get(id));
     }
 
@@ -80,6 +95,7 @@ public class DistributionController {
     public R<List<DistributionVO>> list(@RequestParam(required = false) String state,
                                         @RequestParam(required = false) Long docRevisionId,
                                         @RequestParam(required = false) Long changeId) {
+        requireDoc(PermBits.READ);
         return R.ok(service.list(state, docRevisionId, changeId));
     }
 
@@ -98,6 +114,7 @@ public class DistributionController {
      */
     @GetMapping("/{id}/unacked")
     public R<List<DistTargetVO>> unacked(@PathVariable Long id) {
+        requireDoc(PermBits.READ);
         return R.ok(service.unacked(id));
     }
 
@@ -110,6 +127,7 @@ public class DistributionController {
     @PostMapping("/auto")
     public R<DistributionVO> auto(@RequestParam Long docRevisionId,
                                   @RequestParam(required = false) Long changeId) {
+        requireDoc(PermBits.UPDATE);
         return R.ok(service.autoDistribute(docRevisionId, changeId));
     }
 }

@@ -92,6 +92,7 @@ function pickScope(k) {
   reload()
 }
 
+/** Shows a date as words once it is overdue or at most three days away. */
 function dueText(row) {
   if (!row.dueDate) return '—'
   if (row.overdueDays) return `超期 ${row.overdueDays} 天`
@@ -131,6 +132,10 @@ async function openDetail(row) {
     toastError(e)
   }
 }
+/**
+ * Runs one task action. The list and the counters are reloaded because the task may leave the current
+ * scope.
+ */
 async function act(name, fn, okText) {
   acting.value = name
   try {
@@ -150,6 +155,7 @@ function doClaim() {
 function doStart() {
   act('START', () => taskApi.start(t.value.id), '已开始')
 }
+/** Asks for a text. Cancelling rejects the promise, so the caller stops there. */
 async function promptText(title, label, required = true) {
   const { value } = await ElMessageBox.prompt(label, title, {
     inputType: 'textarea',
@@ -217,6 +223,7 @@ async function searchUsers(kw) {
 }
 const refOptions = ref([])
 const refLoading = ref(false)
+/** Searches the objects that a task can be linked to, depending on the selected type. */
 async function searchRef(kw) {
   const type = form.value.refType
   if (!type) return

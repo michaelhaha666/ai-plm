@@ -93,6 +93,7 @@ public class SecretCipher {
     public record Sealed(String cipherText, String iv, String keyVersion) {
     }
 
+    /** Encrypts a secret with AES-GCM and a fresh random IV for each value. */
     public Sealed seal(String plain) {
         if (!available()) {
             throw new IllegalStateException("主密钥不可用，拒绝写入密钥：" + problem);

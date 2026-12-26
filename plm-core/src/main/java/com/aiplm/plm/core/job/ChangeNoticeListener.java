@@ -56,6 +56,10 @@ public class ChangeNoticeListener {
     @Value("${plm.job.change-notice.auto-issue:true}")
     private boolean autoIssue;
 
+    /**
+     * Creates the execution notice after an ECO was executed. Runs at most once for each ECO, and a
+     * failure here never affects the change itself.
+     */
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onExecuted(ChangeExecutedEvent event) {

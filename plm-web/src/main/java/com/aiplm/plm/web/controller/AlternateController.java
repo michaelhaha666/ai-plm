@@ -1,5 +1,9 @@
 package com.aiplm.plm.web.controller;
 
+import com.aiplm.plm.common.constant.UserContext;
+import com.aiplm.plm.common.constant.PermBits;
+import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.common.model.R;
 import com.aiplm.plm.core.dto.AlternateVO;
 import com.aiplm.plm.core.dto.SaveAlternateCmd;
@@ -28,14 +32,25 @@ import java.util.List;
 public class AlternateController {
 
     private final PartAlternateService service;
+    private final AclService aclService;
 
-    public AlternateController(PartAlternateService service) {
+    public AlternateController(PartAlternateService service, AclService aclService) {
         this.service = service;
+        this.aclService = aclService;
+    }
+
+    /**
+     * Permission gate for this controller. It sits here rather than in the services because jobs and
+     * other services reuse the same read methods without a signed-in user.
+     */
+    private void requireRead() {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.PART, PermBits.READ);
     }
 
     /** 某物料的全部替代关系（全局 + 成组，含已停用的） */
     @GetMapping("/parts/{partId}")
     public R<List<AlternateVO>> list(@PathVariable Long partId) {
+        requireRead();
         return R.ok(service.list(partId));
     }
 
@@ -47,6 +62,7 @@ public class AlternateController {
      */
     @GetMapping("/parts/{partId}/candidates")
     public R<List<AlternateVO>> candidates(@PathVariable Long partId) {
+        requireRead();
         return R.ok(service.candidates(partId));
     }
 

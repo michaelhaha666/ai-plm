@@ -1,5 +1,9 @@
 package com.aiplm.plm.web.controller;
 
+import com.aiplm.plm.common.constant.UserContext;
+import com.aiplm.plm.common.constant.PermBits;
+import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.common.model.R;
 import com.aiplm.plm.core.dto.PolicyDecisionVO;
 import com.aiplm.plm.core.dto.PolicyEvalCmd;
@@ -44,19 +48,23 @@ import java.util.List;
 public class AccessPolicyController {
 
     private final AccessPolicyService policyService;
+    private final AclService aclService;
 
-    public AccessPolicyController(AccessPolicyService policyService) {
+    public AccessPolicyController(AccessPolicyService policyService, AclService aclService) {
         this.policyService = policyService;
+        this.aclService = aclService;
     }
 
     /** 全部策略。{@code type} 为空返回全部（SECURITY / DISTRIBUTION / PRINT / WATERMARK / DOWNLOAD） */
     @GetMapping
     public R<List<PolicyVO>> list(@RequestParam(value = "type", required = false) String type) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.READ);
         return R.ok(policyService.list(type));
     }
 
     @GetMapping("/{id}")
     public R<PolicyVO> detail(@PathVariable Long id) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.READ);
         return R.ok(policyService.get(id));
     }
 
@@ -97,6 +105,7 @@ public class AccessPolicyController {
      */
     @PostMapping("/evaluate")
     public R<PolicyDecisionVO> evaluate(@RequestBody PolicyEvalCmd cmd) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.SYS, PermBits.READ);
         return R.ok(policyService.evaluate(cmd));
     }
 }

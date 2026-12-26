@@ -42,6 +42,10 @@ import java.util.Optional;
 
 import static com.aiplm.plm.core.service.AuditService.kv;
 
+/**
+ * Queue of file conversions, mainly previews. A job without a suitable converter is stored as
+ * UNSUPPORTED rather than failed.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -106,6 +110,30 @@ public class ConversionServiceImpl implements ConversionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ConversionJobVO enqueueForPreview(Long sourceFileId) {
+        return doEnqueueForPreview(sourceFileId, UPLOAD_QUEUE_PRIORITY);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ConversionJobVO requestPreview(Long sourceFileId) {
+        ConversionJobVO job = doEnqueueForPreview(sourceFileId, DEFAULT_PRIORITY);
+        if (job != null) {
+            // submit() is idempotent and returns the job queued at upload time unchanged,
+            // so its background priority has to be lifted explicitly.
+            jobMapper.update(null, Wrappers.<SysConversionJob>lambdaUpdate()
+                    .eq(SysConversionJob::getId, job.id())
+                    .eq(SysConversionJob::getState, ST_PENDING)
+                    .gt(SysConversionJob::getPriority, DEFAULT_PRIORITY)
+                    .set(SysConversionJob::getPriority, DEFAULT_PRIORITY));
+        }
+        return job;
+    }
+
+    /**
+     * Queues a preview job if the format needs one. A failure to queue must not fail the upload, so
+     * it is logged and null is returned.
+     */
+    private ConversionJobVO doEnqueueForPreview(Long sourceFileId, int priority) {
         if (!Boolean.TRUE.equals(uploadEnqueue)) {
             return null;
         }
@@ -135,7 +163,7 @@ public class ConversionServiceImpl implements ConversionService {
             // priority 给低一点：人主动点开预览（默认优先级）永远排在后台预热的这批前面 ——
             // 正在等人看的那一屏，优先级高于「将来可能有人看」的那一批。
             return submit(new SubmitConversionCmd(src.getId(), target.format, "PREVIEW",
-                    null, null, UPLOAD_QUEUE_PRIORITY));
+                    null, null, priority));
         } catch (RuntimeException e) {
             // ★ 上传才是主流程，转换是锦上添花。这里不抛 —— 抛了用户会看到
             //   "文件上传失败"，而实际上文件已经存好了，只是没提前转。
@@ -173,7 +201,11 @@ public class ConversionServiceImpl implements ConversionService {
      * 于是有人点开预览时发现自己排在 200 个"备用任务"后面。
      * 优先级差一档就把这条路径堵死了。
      */
-    private static final int UPLOAD_QUEUE_PRIORITY = 10;
+    // The queue is consumed in ascending priority order, so a larger number means "later".
+    private static final int UPLOAD_QUEUE_PRIORITY = 200;
+
+    /** Priority of a conversion that a user is waiting for. */
+    private static final int DEFAULT_PRIORITY = 100;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -205,7 +237,7 @@ public class ConversionServiceImpl implements ConversionService {
         job.setOwnerType(StringUtils.hasText(cmd.ownerType())
                 ? cmd.ownerType().toUpperCase() : null);
         job.setOwnerId(cmd.ownerId());
-        job.setPriority(cmd.priority() == null ? 100 : cmd.priority());
+        job.setPriority(cmd.priority() == null ? DEFAULT_PRIORITY : cmd.priority());
         job.setTryCount(0);
         job.setRequestedBy(UserContext.get());
 
@@ -670,6 +702,7 @@ public class ConversionServiceImpl implements ConversionService {
         return name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
     }
 
+    /** Runs one claimed job and stores its result. Each job commits on its own. */
     private boolean runOne(SysConversionJob job) {
         // 路由键是**源格式**（见 converterFor）：它回答"这个插件能读什么"。
         // 源文件读不到时也在这里判掉 —— 没有源格式就没有路由依据，

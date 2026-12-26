@@ -70,6 +70,7 @@ public class LoginAttemptGuard {
         attempts.remove(accountKey(ip, username));
     }
 
+    /** Throws while the key is locked, and clears the counter once the lock has expired. */
     private void checkLocked(String key) {
         Attempt a = attempts.get(key);
         if (a == null) {

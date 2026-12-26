@@ -190,6 +190,7 @@ public class PartAlternateServiceImpl implements PartAlternateService {
 
     // ---------------- 字典 ----------------
 
+    /** Loads labels and direction of the alternate types from the dictionary. */
     private TypeInfo loadTypes() {
         Map<String, String> labels = new HashMap<>();
         Map<String, Boolean> bidir = new HashMap<>();

@@ -88,6 +88,7 @@ async function load() {
   }
 }
 
+/** Loads a template into the form. */
 function pick(id) {
   const t = templates.value.find((x) => x.id === id)
   if (!t) return
@@ -118,6 +119,7 @@ function jsonBad(v) {
   try { JSON.parse(v); return false } catch { return true }
 }
 
+/** Lets the server parse the unsaved form, so the check is the same one the import uses. */
 async function tryParse() {
   parsing.value = true
   parseResult.value = null
@@ -130,6 +132,7 @@ async function tryParse() {
   }
 }
 
+/** Request body shared by validate, create and update. */
 function payload() {
   const f = form.value
   return {

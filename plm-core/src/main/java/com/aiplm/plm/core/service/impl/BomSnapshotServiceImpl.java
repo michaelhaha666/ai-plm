@@ -47,6 +47,10 @@ import java.util.Set;
 
 import static com.aiplm.plm.core.service.AuditService.kv;
 
+/**
+ * Publishes BOMs as snapshots and answers reads from them. Snapshots are rebuilt by publishing again
+ * and refreshed after a change order has altered the parts they contain.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -82,6 +86,11 @@ public class BomSnapshotServiceImpl implements BomSnapshotService {
         }
     }
 
+    /**
+     * Publishes a BOM: expands the tree, rebuilds the closure rows, sets the state, replaces the
+     * snapshot and queues the message to external systems, all in one transaction. Cycles and
+     * unreleased children are returned as warnings.
+     */
     private PublishResultVO doPublish(Long structureId) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.CHANGE_STATE);
         long tenantId = TenantContext.get();
@@ -251,6 +260,7 @@ public class BomSnapshotServiceImpl implements BomSnapshotService {
         }
     }
 
+    /** Reopens a published BOM and drops its snapshot. */
     private BomStructureVO doRevoke(Long structureId) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.CHANGE_STATE);
         BomStructure structure = structureService.require(structureId);
@@ -453,6 +463,10 @@ public class BomSnapshotServiceImpl implements BomSnapshotService {
         return true;
     }
 
+    /**
+     * Serialises the expanded tree. Part data is copied into the snapshot so that later changes do
+     * not alter it.
+     */
     private String buildSnapshotJson(BomStructure structure, BomWalkSupport.WalkResult walk,
                                      Set<Long> childRevIds) {
         Map<Long, Part> parts = lookup.partsByIds(

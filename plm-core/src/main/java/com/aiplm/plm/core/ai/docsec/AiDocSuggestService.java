@@ -98,6 +98,10 @@ public class AiDocSuggestService {
     // 密级
     // ==================================================================
 
+    /**
+     * Suggests a security level for a document from the levels of related documents, its folder and
+     * its content. The candidates and their evidence are collected in code.
+     */
     public Result suggestLevel(Long docId) {
         capabilityService.requireEffective(CAP);
         aclService.requireDomainPerm(UserContext.get(), AclTargets.DOC, PermBits.READ);
@@ -205,6 +209,7 @@ public class AiDocSuggestService {
     // 发放对象（只由代码统计，AI 不提新对象）
     // ==================================================================
 
+    /** Suggests recipients based on who received similar documents before. No model is involved. */
     public Result suggestGrantees(Long docId) {
         capabilityService.requireEffective(CAP);
         aclService.requireDomainPerm(UserContext.get(), AclTargets.DOC, PermBits.READ);
@@ -295,6 +300,7 @@ public class AiDocSuggestService {
         return r.isEmpty() ? line : r;
     }
 
+    /** Adds a candidate level, or appends another source and reason to an existing one. */
     private static void cand(Map<String, Map<String, Object>> cands, SecurityLevelVO l, String source, String reason) {
         Map<String, Object> c = cands.get(l.levelCode());
         if (c == null) {

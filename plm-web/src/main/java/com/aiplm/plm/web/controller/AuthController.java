@@ -1,5 +1,6 @@
 package com.aiplm.plm.web.controller;
 
+import jakarta.validation.constraints.NotBlank;
 import com.aiplm.plm.common.exception.BizException;
 import com.aiplm.plm.common.exception.ErrorCode;
 import com.aiplm.plm.common.model.R;
@@ -63,11 +64,15 @@ public class AuthController {
         return R.ok(authService.currentUser());
     }
 
+    /** Passwords travel in the body only: query strings end up in proxy and access logs. */
+    public record ChangePasswordCmd(@NotBlank(message = "原口令不能为空") String oldPassword,
+                                    @NotBlank(message = "新口令不能为空") String newPassword) {
+    }
+
     /** 修改自己的口令 */
     @PostMapping("/password")
-    public R<Void> changePassword(@RequestParam String oldPassword,
-                                  @RequestParam String newPassword) {
-        authService.changePassword(oldPassword, newPassword);
+    public R<Void> changePassword(@Valid @RequestBody ChangePasswordCmd cmd) {
+        authService.changePassword(cmd.oldPassword(), cmd.newPassword());
         return R.ok();
     }
 

@@ -1,5 +1,9 @@
 package com.aiplm.plm.web.controller;
 
+import com.aiplm.plm.common.constant.UserContext;
+import com.aiplm.plm.common.constant.PermBits;
+import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.common.model.PageResult;
 import com.aiplm.plm.common.model.R;
 import com.aiplm.plm.core.dto.AddBomLineCmd;
@@ -51,17 +55,28 @@ public class BomController {
     private final BomSnapshotService snapshotService;
     private final BomClosureService closureService;
     private final BomExportService exportService;
+    private final AclService aclService;
 
     public BomController(BomStructureService structureService,
                          BomTreeService treeService,
                          BomSnapshotService snapshotService,
                          BomClosureService closureService,
-                         BomExportService exportService) {
+                         BomExportService exportService,
+                         AclService aclService) {
         this.structureService = structureService;
         this.treeService = treeService;
         this.snapshotService = snapshotService;
         this.closureService = closureService;
         this.exportService = exportService;
+        this.aclService = aclService;
+    }
+
+    /**
+     * Permission gate for this controller. It sits here rather than in the services because jobs and
+     * other services reuse the same read methods without a signed-in user.
+     */
+    private void requireBom(long perm) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, perm);
     }
 
     // ---------------- 结构头 ----------------
@@ -83,6 +98,7 @@ public class BomController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String viewCode,
             @RequestParam(required = false) String stateCode) {
+        requireBom(PermBits.READ);
         return R.ok(structureService.pageStructures(current, size, keyword, viewCode, stateCode));
     }
 
@@ -94,11 +110,13 @@ public class BomController {
 
     @GetMapping("/structures/{id}")
     public R<BomStructureVO> get(@PathVariable Long id) {
+        requireBom(PermBits.READ);
         return R.ok(structureService.get(id));
     }
 
     @GetMapping("/revisions/{revisionId}/structures")
     public R<List<BomStructureVO>> listByRevision(@PathVariable Long revisionId) {
+        requireBom(PermBits.READ);
         return R.ok(structureService.listByRevision(revisionId));
     }
 
@@ -124,6 +142,7 @@ public class BomController {
                                  @RequestParam(required = false) String lot,
                                  @RequestParam(required = false) Long configItemId,
                                  @RequestParam(required = false) String effectivity) {
+        requireBom(PermBits.READ);
         EffectivityQuery q = new EffectivityQuery(asOf, serial, lot, configItemId);
         String mode;
         String note;
@@ -150,6 +169,7 @@ public class BomController {
         return R.ok(snapshotService.readTree(id, maxDepth, q, mode, note));
     }
 
+    /** Readable description of the filter, written into the exported file. */
     private static String describe(EffectivityQuery q) {
         java.util.List<String> parts = new java.util.ArrayList<>();
         if (q.asOf() != null) {
@@ -169,11 +189,13 @@ public class BomController {
 
     @GetMapping("/structures/{id}/lines")
     public R<List<BomLineVO>> lines(@PathVariable Long id) {
+        requireBom(PermBits.READ);
         return R.ok(treeService.lines(id));
     }
 
     @GetMapping("/lines/{lineId}")
     public R<BomLineVO> getLine(@PathVariable Long lineId) {
+        requireBom(PermBits.READ);
         return R.ok(treeService.getLine(lineId));
     }
 
@@ -202,6 +224,7 @@ public class BomController {
 
     @PostMapping("/structures/{id}/refresh-counters")
     public R<Integer> refreshCounters(@PathVariable Long id) {
+        requireBom(PermBits.UPDATE);
         return R.ok(treeService.refreshCounters(id));
     }
 
@@ -220,12 +243,14 @@ public class BomController {
 
     @GetMapping("/structures/{id}/snapshot")
     public R<BomSnapshotVO> snapshotInfo(@PathVariable Long id) {
+        requireBom(PermBits.READ);
         return R.ok(snapshotService.snapshotInfo(id));
     }
 
     /** 手动重建闭包（发布会自动做；这个端点给运维修数据用） */
     @PostMapping("/structures/{id}/rebuild-closure")
     public R<Integer> rebuildClosure(@PathVariable Long id) {
+        requireBom(PermBits.UPDATE);
         return R.ok(closureService.rebuild(id));
     }
 
@@ -238,6 +263,7 @@ public class BomController {
     @GetMapping("/parts/{partId}/where-used")
     public R<WhereUsedResultVO> whereUsed(@PathVariable Long partId,
                                           @RequestParam(defaultValue = "200") int limit) {
+        requireBom(PermBits.READ);
         return R.ok(closureService.whereUsed(partId, limit));
     }
 
@@ -247,6 +273,7 @@ public class BomController {
     @GetMapping("/structures/{id}/export")
     public ResponseEntity<byte[]> export(@PathVariable Long id,
                                          @RequestParam(required = false) String tplCode) {
+        requireBom(PermBits.READ);
         byte[] xlsx = exportService.exportStructure(id, tplCode);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,

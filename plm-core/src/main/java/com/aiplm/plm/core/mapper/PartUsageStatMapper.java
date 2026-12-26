@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+/** Data access for {@code part_usage_stat}. */
 public interface PartUsageStatMapper extends BaseMapper<PartUsageStat> {
 
     /**

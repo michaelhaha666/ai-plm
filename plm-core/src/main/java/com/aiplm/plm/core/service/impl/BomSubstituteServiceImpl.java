@@ -54,6 +54,7 @@ import java.util.Set;
 
 import static com.aiplm.plm.core.service.AuditService.kv;
 
+/** The three kinds of substitutes: for one line, for a part everywhere, and for a group of lines. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -117,6 +118,7 @@ public class BomSubstituteServiceImpl implements BomSubstituteService {
         };
     }
 
+    /** Creates or updates a substitute that is valid for one BOM line only. */
     private SubstituteVO saveLine(SaveSubstituteCmd cmd) {
         long tenantId = TenantContext.get();
         if (cmd.bomLineId() == null) {
@@ -162,6 +164,10 @@ public class BomSubstituteServiceImpl implements BomSubstituteService {
         return toLineVO(e);
     }
 
+    /**
+     * Creates or updates a part-level substitute. The pair is stored in a fixed order, so A-B and
+     * B-A are the same row.
+     */
     private SubstituteVO saveGlobal(SaveSubstituteCmd cmd) {
         long tenantId = TenantContext.get();
         Long a = requirePartArg(cmd.sourcePartId(), "全局替代必须指定 sourcePartId");
@@ -204,6 +210,7 @@ public class BomSubstituteServiceImpl implements BomSubstituteService {
         return toGlobalVO(e, a);
     }
 
+    /** Adds a member to a substitution group and creates the group when no id is given. */
     private SubstituteVO saveGroupMember(SaveSubstituteCmd cmd) {
         long tenantId = TenantContext.get();
         String side = StringUtils.hasText(cmd.memberSide())
@@ -428,6 +435,7 @@ public class BomSubstituteServiceImpl implements BomSubstituteService {
         }
     }
 
+    /** Enables or disables a substitute of any kind. */
     private SubstituteVO doSetEnabled(String substituteKind, Long id, boolean enabled) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.UPDATE);
         long tenantId = TenantContext.get();
@@ -469,6 +477,10 @@ public class BomSubstituteServiceImpl implements BomSubstituteService {
         }
     }
 
+    /**
+     * Deletes a substitute of any kind. For a group this removes one member, and an all-or-nothing
+     * group may not lose the last member of a side.
+     */
     private void doDelete(String substituteKind, Long id) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.UPDATE);
         long tenantId = TenantContext.get();
@@ -603,6 +615,11 @@ public class BomSubstituteServiceImpl implements BomSubstituteService {
         }
     }
 
+    /**
+     * Replaces the source lines of a group by its substitutes, converting quantities. The mapping is
+     * validated as a whole first; after that a line that cannot be replaced is reported and the
+     * others continue.
+     */
     private SubstituteExecResultVO doExecute(ExecuteSubstitutionCmd cmd) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.UPDATE);
         long tenantId = TenantContext.get();
@@ -886,6 +903,7 @@ public class BomSubstituteServiceImpl implements BomSubstituteService {
                 p == null ? null : p.getAvailability(), null);
     }
 
+    /** View of a stored pair as seen from {@code originPartId}. */
     private SubstituteVO toGlobalVO(PartAlternate e, Long originPartId) {
         // 对外的"替代件"是**另一个**物料 —— 存储是有序对，所以要先判断自己是哪一侧。
         // 这一行是"无序对"这个存储技巧唯一需要付代价的地方，写清楚免得后人看错。

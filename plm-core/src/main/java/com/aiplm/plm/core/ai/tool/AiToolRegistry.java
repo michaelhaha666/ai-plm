@@ -120,7 +120,8 @@ public class AiToolRegistry {
      *                      业务层的"查无此物"不抛，走 {@link ToolResult#isError()}（AC-4）
      */
     public CallOutcome call(String name, String argsJson, CallContext ctx) {
-        AiTool tool = tools.get(name);
+        // The registry map does not accept a null key, and the name comes straight from the request.
+        AiTool tool = name == null ? null : tools.get(name);
         if (tool == null) {
             throw BizException.of(ErrorCode.AI_TOOL_NOT_FOUND, "没有名为 " + name + " 的工具");
         }
@@ -153,6 +154,7 @@ public class AiToolRegistry {
 
     // ------------------------------------------------------------------
 
+    /** Parses tool arguments. Empty input means no arguments; anything but a JSON object is rejected. */
     private JsonNode parseArgs(String name, String argsJson) {
         if (!StringUtils.hasText(argsJson)) {
             return objectMapper.createObjectNode();
@@ -173,6 +175,10 @@ public class AiToolRegistry {
         }
     }
 
+    /**
+     * Checks the required parameters declared in the tool's schema and reports all missing ones
+     * together.
+     */
     @SuppressWarnings("unchecked")
     private void validateRequired(AiTool tool, JsonNode args) {
         Object req = tool.inputSchema().get("required");

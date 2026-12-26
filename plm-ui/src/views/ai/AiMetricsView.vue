@@ -31,6 +31,7 @@ const EV = {
   READY: { label: '可评估', type: 'success', hint: '样本够、阈值已登记，可以按证据评估升降级' }
 }
 
+/** A dash means "no data", which is not the same as 0%. */
 const pct = (v) => (v === null || v === undefined ? '—' : (v * 100).toFixed(1) + '%')
 const moduleRows = computed(() => (m.value ? [...m.value.modules, m.value.total] : []))
 
@@ -47,6 +48,10 @@ async function load() {
   }
 }
 
+/**
+ * Stores the current figures as a baseline to compare with later. The note is required because the
+ * numbers alone do not say where they came from.
+ */
 async function snapshot() {
   if (!snapNote.value.trim()) {
     ElMessage.warning('请写明数据来源与用途')

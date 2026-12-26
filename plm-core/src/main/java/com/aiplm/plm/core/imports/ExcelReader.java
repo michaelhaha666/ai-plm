@@ -50,6 +50,10 @@ public final class ExcelReader {
     /** 一行原始数据：列字母 → 文本值；{@code __rowNo} 存 Excel 里看到的行号（1 基） */
     public static final String ROW_NO_KEY = "__rowNo";
 
+    /**
+     * Reads one sheet into rows of column letter to text. Only mapped columns are read, and rows
+     * that are completely empty are dropped.
+     */
     public static List<Map<String, String>> read(byte[] xlsx, int sheetIndex,
                                                  int headerRow, int dataStartRow,
                                                  Map<String, String> colToField) {

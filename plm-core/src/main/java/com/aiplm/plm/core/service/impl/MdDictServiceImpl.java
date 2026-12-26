@@ -119,7 +119,6 @@ public class MdDictServiceImpl implements MdDictService {
 
     @Override
     public List<MdDict> listAllByType(String dictType) {
-        aclService.requireDomainPerm(UserContext.get(), AclTargets.MD, PermBits.READ);
         return dictMapper.selectList(Wrappers.<MdDict>lambdaQuery()
                 .eq(MdDict::getTenantId, TenantContext.get())
                 .eq(MdDict::getDictType, dictType)

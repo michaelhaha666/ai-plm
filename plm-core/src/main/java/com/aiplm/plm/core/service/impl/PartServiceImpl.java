@@ -42,6 +42,7 @@ import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.core.service.AuditService;
 import com.aiplm.plm.core.service.BomFingerprintService;
 import com.aiplm.plm.core.service.ChangeLockGuard;
+import com.aiplm.plm.core.service.DupRuleService;
 import com.aiplm.plm.core.service.IbaValueService;
 import com.aiplm.plm.core.service.MdTypeService;
 import com.aiplm.plm.core.service.NumberGeneratorService;
@@ -63,13 +64,20 @@ import java.util.stream.Collectors;
 
 import static com.aiplm.plm.core.service.AuditService.kv;
 
+/**
+ * Parts with three levels: part, revision and iteration. Attributes change only on a checked-out
+ * iteration, and released revisions change only through a change order.
+ */
 @Service
 public class PartServiceImpl implements PartService {
 
     /** 原生视图。其余视图（制造/采购/服务）是 P2 的派生视图 */
+    private final DupRuleService dupRuleService;
     private static final String DEFAULT_VIEW_CODE = "DESIGN";
 
     private static final String FIRST_REVISION = "A";
+    /** How many used numbers in a row are skipped before the rule is considered unusable */
+    private static final int MAX_NUMBER_SKIPS = 5000;
 
     private static final String DEFAULT_SOURCE_TYPE = "MAKE";
 
@@ -125,9 +133,11 @@ public class PartServiceImpl implements PartService {
                            com.aiplm.plm.core.mapper.MdLifecycleTransitionMapper transitionMapper,
                            com.aiplm.plm.core.mapper.MdLifecycleStateMapper stateMapper,
                            com.aiplm.plm.core.service.BomClosureService bomClosureService,
+                           DupRuleService dupRuleService,
                            @org.springframework.context.annotation.Lazy
                            com.aiplm.plm.core.service.IntegrationService integrationService) {
         this.bomClosureService = bomClosureService;
+        this.dupRuleService = dupRuleService;
         this.transitionMapper = transitionMapper;
         this.stateMapper = stateMapper;
         this.integrationService = integrationService;
@@ -402,6 +412,10 @@ public class PartServiceImpl implements PartService {
         return next;
     }
 
+    /**
+     * Entry point for revising a part directly. A released revision is refused because it may only
+     * be revised by a change order, and so is any state that cannot be revised.
+     */
     private PartDetailVO doCreateNextRevision(Long partId, String reason) {
         long tenantId = TenantContext.get();
         long userId = UserContext.get();
@@ -532,6 +546,24 @@ public class PartServiceImpl implements PartService {
         }
     }
 
+    /**
+     * Takes numbers until one is free. Two sequences can produce the same number: a rule that counts per
+     * class but does not contain the class code, or a number that was imported. The generator holds a row
+     * lock, so the check cannot race with another creation under the same rule.
+     */
+    private String nextFreeNumber(String ruleCode, Long classificationId, long tenantId) {
+        String scope = classificationId == null ? null : "CLS:" + classificationId;
+        for (int i = 0; i < MAX_NUMBER_SKIPS; i++) {
+            String number = numberGenerator.generate(ruleCode, scope);
+            if (partMapper.countNumberLocked(tenantId, number) == 0) {
+                return number;
+            }
+        }
+        throw BizException.of(ErrorCode.PART_NUMBER_SEGMENT_EXHAUSTED,
+                "编码规则 " + ruleCode + " 连续 " + MAX_NUMBER_SKIPS + " 个号都已被占用，请调整规则（例如加入「分类码」段或改起始值）");
+    }
+
+    /** Creates a part with its first revision, first iteration and attributes in one transaction. */
     private PartDetailVO doCreate(CreatePartCmd cmd, String explicitPartNumber) {
         long tenantId = TenantContext.get();
         long userId = UserContext.get();
@@ -544,6 +576,9 @@ public class PartServiceImpl implements PartService {
         }
 
         MdTypeDefinition type = requireType(cmd.typeId(), tenantId);
+        // Before a number is taken, so that a refused part does not use one up.
+        dupRuleService.enforce(new DupRuleService.Candidate(cmd.name(), type.getId(), cmd.classificationId(),
+                cmd.unit(), cmd.sourceType(), cmd.attributes()));
         MdTypePolicy policy = requirePolicy(type, tenantId);
         MdNumberRule numberRule = requireNumberRule(policy, cmd.classificationId());
         MdLifecycleTemplate template = requireTemplate(policy);
@@ -553,8 +588,7 @@ public class PartServiceImpl implements PartService {
         // 这里必须炸而不是静默复用（静默复用 = 两个 BOM 行指向同一个件但来源不同）。
         String partNumber = explicitPartNumber != null && !explicitPartNumber.isBlank()
                 ? explicitPartNumber.trim()
-                : numberGenerator.generate(numberRule.getRuleCode(),
-                        cmd.classificationId() == null ? null : "CLS:" + cmd.classificationId());
+                : nextFreeNumber(numberRule.getRuleCode(), cmd.classificationId(), tenantId);
         assertNumberNotUsed(partNumber, tenantId);
 
         Part part = new Part();
@@ -626,6 +660,7 @@ public class PartServiceImpl implements PartService {
         }
     }
 
+    /** Updates attributes on the working copy; the part must be checked out by the current user. */
     private Part doUpdateAttributes(Long partId, Map<String, Object> values) {
         long tenantId = TenantContext.get();
         long userId = UserContext.get();
@@ -774,6 +809,10 @@ public class PartServiceImpl implements PartService {
         }
     }
 
+    /**
+     * Checks out the latest iteration and creates a working copy. The conditional update makes sure
+     * only one user succeeds.
+     */
     private Part doCheckOut(Long partId, String comment) {
         long tenantId = TenantContext.get();
         long userId = UserContext.get();
@@ -873,6 +912,7 @@ public class PartServiceImpl implements PartService {
         }
     }
 
+    /** Checks in the working copy, which becomes the latest iteration. */
     private Part doCheckIn(Long partId, String remark) {
         long tenantId = TenantContext.get();
         long userId = UserContext.get();
@@ -921,6 +961,7 @@ public class PartServiceImpl implements PartService {
         }
     }
 
+    /** Discards the working copy and restores the previous iteration as latest. */
     private Part doCancelCheckOut(Long partId) {
         long tenantId = TenantContext.get();
         long userId = UserContext.get();
@@ -982,6 +1023,7 @@ public class PartServiceImpl implements PartService {
         }
     }
 
+    /** Soft-deletes a part after checking references, check-out state and change locks. */
     private Part doSoftDelete(Long partId) {
         long tenantId = TenantContext.get();
         aclService.require(UserContext.get(), ACL_TARGET_PART, partId, PermBits.DELETE);
@@ -999,6 +1041,20 @@ public class PartServiceImpl implements PartService {
             throw BizException.of(ErrorCode.PART_STATE_NO_DELETE,
                     "当前状态 " + rev.getStateCode() + " 不允许删除（闸门表 docs/09 S5：只有工作中可软删）；"
                             + "不再使用请走停用（OBSOLETE）而不是删除");
+        }
+
+        if (rev != null) {
+            // Deleting would silently discard a colleague's working copy, or remove an object
+            // that a change order has reserved. Discarding one's own working copy is allowed.
+            changeLockGuard.requireNotLocked("PART_REVISION", rev.getId(), "删除");
+            Long checkedOut = iterationMapper.selectCount(Wrappers.<PartIteration>lambdaQuery()
+                    .eq(PartIteration::getPartRevisionId, rev.getId())
+                    .eq(PartIteration::getCheckedOut, Boolean.TRUE)
+                    .ne(PartIteration::getCheckedOutBy, UserContext.get())
+                    .eq(PartIteration::getDeletedAt, 0L));
+            if (checkedOut != null && checkedOut > 0) {
+                throw BizException.of(ErrorCode.OPERATION_REJECTED, "物料正被他人检出，请等对方检入或撤销检出后再删除");
+            }
         }
 
         long now = System.currentTimeMillis();
@@ -1139,6 +1195,10 @@ public class PartServiceImpl implements PartService {
                 raw.diffs(), raw.changedCount());
     }
 
+    /**
+     * Finds an iteration by its display version such as {@code A.2}. If there is none, the error
+     * lists the versions that exist.
+     */
     private PartIteration findIterationByDisplayVersion(Long partId, long tenantId, String displayVersion) {
         if (!StringUtils.hasText(displayVersion)) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "版本号不能为空，如 A.1");
@@ -1343,6 +1403,7 @@ public class PartServiceImpl implements PartService {
                 PartIteration::getPartRevisionId, Function.identity(), (a, b) -> a));
     }
 
+    /** Converts a part with its type, revision and iteration. */
     private PartVO toVO(Part part, MdTypeDefinition type, PartRevision revision, PartIteration iteration) {
         return new PartVO(
                 part.getId(),

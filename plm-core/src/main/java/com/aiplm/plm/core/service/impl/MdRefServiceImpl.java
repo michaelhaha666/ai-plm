@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.util.List;
 
+/** Read-only reference data for selection lists. */
 @Service
 public class MdRefServiceImpl implements MdRefService {
 

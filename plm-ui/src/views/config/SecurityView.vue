@@ -40,6 +40,7 @@ const saving = ref(false)
 
 const rankOf = code => (levels.value.find(l => l.levelCode === code) || {}).rank ?? 0
 
+/** Lowering the level needs a reason; raising it does not. */
 const isDowngrade = computed(() => {
   if (!current.value || !targetLevel.value) return false
   return rankOf(targetLevel.value) < rankOf(current.value.levelCode)

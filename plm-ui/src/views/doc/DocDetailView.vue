@@ -24,6 +24,7 @@ const loading = ref(false)
 const acting = ref(false)
 const d = ref(null)
 const header = computed(() => d.value?.header)
+/** Checked out by the current user. */
 const mine = computed(() => header.value?.checkedOut && header.value?.checkedOutBy === auth.user?.id)
 
 /**
@@ -57,6 +58,7 @@ function signSlot(s) {
   signForm.value = { page: 1, corner: 'RB' }
   signDlg.value = true
 }
+/** Signs a slot. The position is stored in page coordinates. */
 async function submitSign() {
   const c = CORNERS[signForm.value.corner] || CORNERS.RB
   const pos = JSON.stringify({ page: signForm.value.page, x: c.x, y: c.y, w: 34, h: 7 })
@@ -96,6 +98,10 @@ async function load() {
   }
 }
 
+/**
+ * Runs one action with a shared busy flag. The page is refreshed from the response, or reloaded when
+ * the response has no document.
+ */
 async function act(fn, ok) {
   acting.value = true
   try {
@@ -110,6 +116,7 @@ async function act(fn, ok) {
   }
 }
 
+/** Downloads through the API because a plain link would not carry the login token. */
 async function openFile(fileId, fileName) {
   try {
     const blob = await fileApi.download(fileId)
@@ -222,6 +229,7 @@ const docRelease = computed(() => docTransitions.value.find((t) => t.toState ===
 const docOtherTransitions = computed(() =>
   docTransitions.value.filter((t) => t.toState !== 'RELEASED' && !isDangerTransition(t)))
 const docDangerTransitions = computed(() => docTransitions.value.filter((t) => isDangerTransition(t)))
+/** The one action highlighted in the current state. */
 const docPrimary = computed(() => {
   const h = header.value
   if (!h) return null
@@ -241,6 +249,7 @@ function onDocMore(cmd) {
     if (t) return transit(t)
   }
 }
+/** Only documents that never left the first draft can be deleted. */
 const canDelete = computed(() => header.value?.stateCode === 'INWORK' && header.value?.revision === 'A'
   && !header.value?.checkedOut && auth.has('DELETE'))
 
@@ -275,6 +284,7 @@ onMounted(load)
         <el-button :disabled="!header.fileId" @click="openFile(header.fileId, header.fileName)">
           <el-icon style="margin-right: 4px"><Download /></el-icon>下载
         </el-button>
+        <el-button v-if="header.fileId" data-test="doc-preview" @click="router.push({ path: '/doc/preview', query: { docId: header.id } })">预览</el-button>
         <template v-if="canTransitDoc">
           <el-button v-for="t in docOtherTransitions" :key="t.toState" :loading="acting" @click="transit(t)">
             {{ transitionAction(t) }}

@@ -68,6 +68,7 @@ public class PdfRasterConverter implements ConverterSpi {
         }
     }
 
+    /** Reads the {@code dpi} setting; invalid or missing values give the default. */
     private int resolveDpi(String configJson) {
         if (configJson == null || configJson.isBlank()) {
             return DEFAULT_DPI;

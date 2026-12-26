@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/** Effectivity by date, serial number, lot or unit, and filtering of objects by it. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -303,6 +304,10 @@ public class EffectivityServiceImpl implements EffectivityService {
 
     // ------------------------------------------------------------------
 
+    /**
+     * Attaches an effectivity to a target; an existing binding is reported before the unique index
+     * would fail.
+     */
     private void bind(long tenantId, Long effectivityId, String targetType, Long targetId, boolean exclusion) {
         EffectivityRef ref = new EffectivityRef();
         ref.setId(com.baomidou.mybatisplus.core.toolkit.IdWorker.getId());

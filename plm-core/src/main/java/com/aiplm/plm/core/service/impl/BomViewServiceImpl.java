@@ -47,6 +47,7 @@ import java.util.Set;
 
 import static com.aiplm.plm.core.service.AuditService.kv;
 
+/** BOM views and the rule-driven conversion between them. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -75,6 +76,7 @@ public class BomViewServiceImpl implements BomViewService {
         return toVOs(lookup.listViews(true));
     }
 
+    /** Adds availability and the reason why a view cannot be used. */
     private List<ViewVO> toVOs(List<MdView> views) {
         Set<String> caps = capabilityService.effectiveCodes();
         List<ViewVO> out = new ArrayList<>(views.size());
@@ -163,6 +165,10 @@ public class BomViewServiceImpl implements BomViewService {
         }
     }
 
+    /**
+     * Derives a BOM of another view, such as engineering to manufacturing, by applying the
+     * transition rules. A dry run returns the same result without writing.
+     */
     private TransformResultVO doTransform(TransformViewCmd cmd) {
         aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.CREATE);
         long tenantId = TenantContext.get();
@@ -440,6 +446,7 @@ public class BomViewServiceImpl implements BomViewService {
 
     // ------------------------------------------------------------------
 
+    /** Describes the rule JSON in readable text for the confirmation dialog. */
     private String summarizeRules(String json) {
         if (!StringUtils.hasText(json)) {
             return null;

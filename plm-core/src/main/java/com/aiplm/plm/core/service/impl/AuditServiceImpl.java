@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+/** Writes audit records for actions of people and of AI. */
 @Service
 @RequiredArgsConstructor
 public class AuditServiceImpl implements AuditService {

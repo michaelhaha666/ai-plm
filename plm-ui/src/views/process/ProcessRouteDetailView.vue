@@ -6,6 +6,7 @@ import { processApi, stdOperationApi } from '@/api'
 import { toastError } from '@/api/request'
 import EmptyState from '@/components/EmptyState.vue'
 import PartPicker from '@/views/bom/components/PartPicker.vue'
+import OpResourcePanel from './OpResourcePanel.vue'
 import {
   ITEM_ROLE, OP_TYPE, ROUTE_TYPE,
   fmtMin, fmtQty, fmtRate, fmtTime, itemRoleLabel, opTypeLabel, routeStateLabel, routeTypeLabel, siteLabel
@@ -605,6 +606,8 @@ async function submitRename() {
         </div>
       </div>
     </div>
+
+    <OpResourcePanel v-if="detail?.id" :route-id="String(detail.id)" :operations="operations" :editable="editable" style="margin-top: 16px" />
 
     <!-- 工序表单 -->
     <el-dialog v-model="opDlg" :title="opForm.id ? '编辑工序' : '新增工序'" width="620px">

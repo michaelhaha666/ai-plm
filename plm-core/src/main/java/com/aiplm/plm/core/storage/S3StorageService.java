@@ -104,6 +104,10 @@ public class S3StorageService implements StorageService {
         return "s3".equalsIgnoreCase(configuredType);
     }
 
+    /**
+     * Creates the client and makes sure the bucket exists. Missing settings stop the startup only
+     * when S3 is the active storage.
+     */
     @PostConstruct
     void init() {
         boolean primary = isPrimary();

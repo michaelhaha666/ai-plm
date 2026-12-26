@@ -1,5 +1,6 @@
 package com.aiplm.plm.core.service.impl;
 
+import java.util.Objects;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.aiplm.plm.common.constant.PermBits;
 import com.aiplm.plm.common.constant.TenantContext;
@@ -30,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Authentication with BCrypt passwords and signed tokens. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -50,6 +52,9 @@ public class AuthServiceImpl implements AuthService {
      */
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
+    /** Hash of a random value that no password matches; used to equalise login timing. */
+    private final String dummyHash = encoder.encode(java.util.UUID.randomUUID().toString());
+
     @Override
     public LoginResult login(LoginCmd cmd) {
         if (security.isPublicDemo() && !security.getPublicDemoUsername().equals(cmd.username())) {
@@ -62,19 +67,23 @@ public class AuthServiceImpl implements AuthService {
         // 区分开就等于给攻击者一个用户名枚举接口 —— 他可以用"密码错"和"用户不存在"
         // 两种回包把租户内的用户名全试出来，为后续撞库缩小范围。
         if (user == null) {
+            // Spend the same BCrypt time as for a real account; otherwise the response time
+            // alone tells an attacker which usernames exist.
+            encoder.matches(cmd.password(), dummyHash);
             log.warn("登录失败（用户不存在）：tenant={} username={}", tenantId, cmd.username());
             throw BizException.of(ErrorCode.LOGIN_FAILED);
-        }
-        if (Boolean.TRUE.equals(user.getLocked())) {
-            throw BizException.of(ErrorCode.ACCOUNT_LOCKED);
-        }
-        if (!Boolean.TRUE.equals(user.getEnabled())) {
-            throw BizException.of(ErrorCode.ACCOUNT_DISABLED);
         }
         if (!encoder.matches(cmd.password(), user.getPassword())) {
             log.warn("登录失败（口令错误）：tenant={} username={} userId={}",
                     tenantId, cmd.username(), user.getId());
             throw BizException.of(ErrorCode.LOGIN_FAILED);
+        }
+        // Account status is revealed only to someone who already proved they know the password.
+        if (Boolean.TRUE.equals(user.getLocked())) {
+            throw BizException.of(ErrorCode.ACCOUNT_LOCKED);
+        }
+        if (!Boolean.TRUE.equals(user.getEnabled())) {
+            throw BizException.of(ErrorCode.ACCOUNT_DISABLED);
         }
 
         LoginUser principal = new LoginUser(user.getId(), user.getTenantId(),
@@ -82,6 +91,15 @@ public class AuthServiceImpl implements AuthService {
         String token = jwtTokenService.issue(principal);
         log.info("登录成功：tenant={} userId={} username={}", tenantId, user.getId(), user.getUsername());
         return LoginResult.of(token, jwtTokenService.ttlSeconds(), buildVO(user));
+    }
+
+    @Override
+    public void assertActive(Long userId) {
+        SysUser user = userId == null ? null : userMapper.selectById(userId);
+        if (user == null || !Objects.equals(user.getDeletedAt(), 0L)
+                || !Boolean.TRUE.equals(user.getEnabled()) || Boolean.TRUE.equals(user.getLocked())) {
+            throw BizException.of(ErrorCode.UNAUTHENTICATED);
+        }
     }
 
     @Override
@@ -123,6 +141,10 @@ public class AuthServiceImpl implements AuthService {
         log.info("口令已修改：userId={}", user.getId());
     }
 
+    /**
+     * Builds the profile with roles and effective permissions that the UI uses to show or hide
+     * functions.
+     */
     private CurrentUserVO buildVO(SysUser user) {
         List<Long> roleIds = userRoleMapper.findRoleIdsByUserId(user.getId());
         List<String> roleCodes = new ArrayList<>();

@@ -95,6 +95,10 @@ public class GetChangeTool implements AiTool {
                 + "」，状态 " + d.header().stateCode() + "，影响项 " + affectedCount + " 个。");
     }
 
+    /**
+     * One affected item. Documents and parts use different code fields so that citations can be told
+     * apart.
+     */
     private static Map<String, Object> affected(AffectedItemVO a) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("targetType", a.targetType());

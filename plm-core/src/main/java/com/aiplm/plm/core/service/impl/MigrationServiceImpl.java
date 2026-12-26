@@ -1,5 +1,9 @@
 package com.aiplm.plm.core.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.aiplm.plm.common.constant.PermBits;
+import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.common.constant.TenantContext;
 import com.aiplm.plm.common.constant.UserContext;
 import com.aiplm.plm.common.exception.BizException;
@@ -58,21 +62,25 @@ public class MigrationServiceImpl implements MigrationService {
     private final MigrationRunner runner;
     private final BomImportService importService;
     private final ObjectMapper objectMapper;
+    private final AclService aclService;
 
     public MigrationServiceImpl(SysMigrationBatchMapper batchMapper,
                                 SysMigrationStageMapper stageMapper,
                                 MigrationRunner runner,
                                 BomImportService importService,
-                                ObjectMapper objectMapper) {
+                                ObjectMapper objectMapper,
+                                AclService aclService) {
         this.batchMapper = batchMapper;
         this.stageMapper = stageMapper;
         this.runner = runner;
         this.importService = importService;
         this.objectMapper = objectMapper;
+        this.aclService = aclService;
     }
 
     @Override
     public MigrationBatchVO create(CreateMigrationBatchCmd cmd) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.CREATE);
         if (cmd == null || cmd.stages() == null || cmd.stages().isEmpty()) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "迁移批次至少要有一个阶段");
         }
@@ -121,6 +129,7 @@ public class MigrationServiceImpl implements MigrationService {
 
     @Override
     public MigrationBatchVO run(String batchNo, boolean commitMode) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.CREATE);
         SysMigrationBatch batch = requireBatch(batchNo);
         if ("RUNNING".equalsIgnoreCase(batch.getState())) {
             throw BizException.of(ErrorCode.MIGRATION_STATE_INVALID,
@@ -145,6 +154,11 @@ public class MigrationServiceImpl implements MigrationService {
         batch.setUpdatedAt(LocalDateTime.now());
         batch.setUpdatedBy(userId);
         batchMapper.updateById(batch);
+        // updateById skips null fields, so results of a previous run are cleared explicitly;
+        // otherwise a rerun would still show the old finish time, job number and message.
+        batchMapper.update(null, Wrappers.<SysMigrationBatch>lambdaUpdate()
+                .eq(SysMigrationBatch::getId, batch.getId())
+                .set(SysMigrationBatch::getFinishedAt, null));
 
         List<SysMigrationStage> stages = listStages(batch.getId());
         for (SysMigrationStage st : stages) {
@@ -156,6 +170,10 @@ public class MigrationServiceImpl implements MigrationService {
             st.setMessage(null);
             st.setUpdatedAt(LocalDateTime.now());
             stageMapper.updateById(st);
+            stageMapper.update(null, Wrappers.<SysMigrationStage>lambdaUpdate()
+                    .eq(SysMigrationStage::getId, st.getId())
+                    .set(SysMigrationStage::getJobNo, null)
+                    .set(SysMigrationStage::getMessage, null));
         }
 
         // 异步：15 万行同步跑必然超时。方法立即返回，进度查 detail。
@@ -165,12 +183,14 @@ public class MigrationServiceImpl implements MigrationService {
 
     @Override
     public MigrationBatchVO detail(String batchNo) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.READ);
         SysMigrationBatch batch = requireBatch(batchNo);
         return toVo(batch, listStages(batch.getId()));
     }
 
     @Override
     public List<MigrationBatchVO> list() {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.READ);
         long tenantId = TenantContext.get();
         List<SysMigrationBatch> batches = batchMapper.selectList(
                 new LambdaQueryWrapper<SysMigrationBatch>()
@@ -186,6 +206,7 @@ public class MigrationServiceImpl implements MigrationService {
 
     @Override
     public byte[] report(String batchNo) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.BOM, PermBits.READ);
         SysMigrationBatch batch = requireBatch(batchNo);
         List<SysMigrationStage> stages = listStages(batch.getId());
 

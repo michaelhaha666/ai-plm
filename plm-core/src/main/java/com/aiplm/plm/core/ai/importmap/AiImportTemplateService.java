@@ -71,6 +71,10 @@ public class AiImportTemplateService {
                          List<String> blocked, DraftService.DraftVO draft, String modelRef, String promptVersion) {
     }
 
+    /**
+     * Derives a new import template from an existing one and a sample file. Only the column mapping
+     * is new; fields and rules stay those of the base template.
+     */
     public Result draft(String baseTplCode, byte[] xlsx, String fileName, Integer headerRowHint, String newName) {
         capabilityService.requireEffective(CAP);
         aclService.requireDomainPerm(UserContext.get(), AclTargets.MD, PermBits.CREATE);

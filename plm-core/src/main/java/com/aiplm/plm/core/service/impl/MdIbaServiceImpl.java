@@ -1,5 +1,8 @@
 package com.aiplm.plm.core.service.impl;
 
+import com.aiplm.plm.common.constant.PermBits;
+import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.service.AclService;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.aiplm.plm.common.constant.TenantContext;
 import com.aiplm.plm.common.constant.UserContext;
@@ -26,6 +29,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+/** Definitions of configurable attributes. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -40,6 +44,7 @@ public class MdIbaServiceImpl implements MdIbaService {
             "STRING", "INTEGER", "DECIMAL", "BOOLEAN", "DATE", "DATETIME", "ENUM", "URL", "REFERENCE");
 
     private final MdIbaMapper ibaMapper;
+    private final AclService aclService;
     private final MdTypeIbaMapper typeIbaMapper;
     private final MdIbaValueMapper valueMapper;
     private final ObjectMapper objectMapper;
@@ -67,6 +72,7 @@ public class MdIbaServiceImpl implements MdIbaService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public IbaDefVO create(CreateIbaCmd cmd) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.MD, PermBits.CREATE);
         long tenantId = TenantContext.get();
         String code = cmd.ibaCode() == null ? null : cmd.ibaCode().trim();
         if (!StringUtils.hasText(code)) {
@@ -108,6 +114,7 @@ public class MdIbaServiceImpl implements MdIbaService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public IbaDefVO update(Long id, CreateIbaCmd cmd) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.MD, PermBits.UPDATE);
         long tenantId = TenantContext.get();
         MdIba def = requireIba(id);
 
@@ -163,6 +170,7 @@ public class MdIbaServiceImpl implements MdIbaService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void setEnabled(Long id, boolean enabled) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.MD, PermBits.UPDATE);
         MdIba def = requireIba(id);
         ibaMapper.update(null, Wrappers.<MdIba>lambdaUpdate()
                 .eq(MdIba::getId, def.getId())
@@ -174,6 +182,7 @@ public class MdIbaServiceImpl implements MdIbaService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void softDelete(Long id) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.MD, PermBits.DELETE);
         MdIba def = requireIba(id);
 
         // 摘挂钩：不摘的话，类型表单会一直试图渲染一个已删的字段
@@ -198,6 +207,7 @@ public class MdIbaServiceImpl implements MdIbaService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int reindex(String ibaCode) {
+        aclService.requireDomainPerm(UserContext.get(), AclTargets.MD, PermBits.UPDATE);
         long tenantId = TenantContext.get();
         MdIba def = ibaMapper.selectOne(Wrappers.<MdIba>lambdaQuery()
                 .eq(MdIba::getTenantId, tenantId)

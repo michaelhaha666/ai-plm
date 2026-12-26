@@ -162,6 +162,10 @@ public final class ImportTemplate {
         return a != null ? a : text(when, "notClsPrefix");
     }
 
+    /**
+     * Parses the JSON columns of a template row. A malformed template fails here, before any file is
+     * read.
+     */
     public static ImportTemplate parse(com.aiplm.plm.core.domain.SysImportTemplate t, ObjectMapper om) {
         try {
             List<Column> cols = new ArrayList<>();

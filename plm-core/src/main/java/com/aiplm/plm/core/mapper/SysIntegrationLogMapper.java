@@ -4,6 +4,7 @@ import com.aiplm.plm.core.domain.SysIntegrationLog;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Insert;
 
+/** Data access for {@code sys_integration_log}. */
 public interface SysIntegrationLogMapper extends BaseMapper<SysIntegrationLog> {
 
     /**

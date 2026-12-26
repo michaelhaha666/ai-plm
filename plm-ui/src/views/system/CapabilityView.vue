@@ -46,6 +46,7 @@ const CATEGORY = {
   AI: '智能'
 }
 
+/** Categories present in the data. */
 const categories = computed(() => {
   const s = new Set(rows.value.map((r) => r.category).filter(Boolean))
   return [...s].sort()

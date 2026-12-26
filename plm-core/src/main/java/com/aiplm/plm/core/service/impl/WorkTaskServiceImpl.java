@@ -50,6 +50,7 @@ import java.util.stream.Collectors;
 
 import static com.aiplm.plm.core.service.AuditService.kv;
 
+/** Tasks that can be linked to PLM objects, with a log of every transition. */
 @Service
 public class WorkTaskServiceImpl implements WorkTaskService {
 
@@ -374,6 +375,7 @@ public class WorkTaskServiceImpl implements WorkTaskService {
 
     // ===================================================================== 内部
 
+    /** Copies and validates the fields of a task. */
     private void apply(WorkTask t, SaveCmd cmd, boolean creating) {
         if (cmd == null) {
             throw new BizException(ErrorCode.PARAM_INVALID, "缺少任务内容");
@@ -430,6 +432,7 @@ public class WorkTaskServiceImpl implements WorkTaskService {
         logMapper.insert(l);
     }
 
+    /** Task detail with its log and the actions open to the current user. */
     private TaskDetailVO detailOf(WorkTask t) {
         long me = UserContext.get();
         List<WorkTaskLog> logs = logMapper.selectList(Wrappers.<WorkTaskLog>lambdaQuery()
@@ -478,6 +481,7 @@ public class WorkTaskServiceImpl implements WorkTaskService {
         return a;
     }
 
+    /** Converts tasks with batch lookups of users and linked objects. */
     private List<TaskVO> toVOs(List<WorkTask> list) {
         if (list.isEmpty()) {
             return List.of();

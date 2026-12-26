@@ -38,6 +38,12 @@ public class SysApiKey extends BaseAuditEntity {
     /** MCP_AGENT / ERP_SYNC / CI_JOB */
     private String purpose;
 
+    /** Requests allowed per minute; null = no limit */
+    private Integer ratePerMinute;
+
+    /** Requests allowed per calendar day; null = no limit */
+    private Integer dailyQuota;
+
     private LocalDateTime expiresAt;
 
     /** 非空即失效（保留行以便审计追溯） */

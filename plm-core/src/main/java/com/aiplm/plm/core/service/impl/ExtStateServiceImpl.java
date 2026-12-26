@@ -31,6 +31,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * State of our objects as reported by external systems. It is stored next to our own state and
+ * never overwrites it.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
