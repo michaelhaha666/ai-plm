@@ -14,7 +14,10 @@ public final class PublicDemoAccess {
             "/api/classifications", "/api/alternates", "/api/md/dicts", "/api/md/types",
             "/api/md/lifecycles", "/api/md/std-operations", "/api/md/prod-sites",
             "/api/md/version-rules", "/api/md/number-rules", "/api/md/ibas", "/api/md/refs",
-            "/api/usage-stats"
+            "/api/usage-stats",
+            "/api/part-applications", "/api/dup-rules", "/api/configurator",
+            "/api/process/cards", "/api/process/resources", "/api/doc-search",
+            "/api/print-templates", "/api/change-notices"
     );
 
     private static final Pattern ACTIONS = Pattern.compile(String.join("|",
@@ -23,7 +26,14 @@ public final class PublicDemoAccess {
             "/api/bom/structures(?:/[0-9]+/(?:lines|reorder|publish))?",
             "/api/process/routes(?:/[a-zA-Z0-9_-]+/(?:transition|operations(?:/from-std|/[0-9]+/steps)?|lines))?",
             "/api/docs(?:/folders|/[0-9]+/(?:checkout|checkin|undo-checkout|state|links|refs))?",
-            "/api/changes/(?:issues|ecr|[0-9]+/(?:affected|transition))"
+            "/api/changes/(?:issues|ecr|[0-9]+/(?:affected|transition|notices))",
+            // Create and calculate only. Approvals, templates and duplicate rules, which would affect
+            // every visitor, stay closed. The form of an application saves and submits in one go.
+            "/api/part-applications(?:/[0-9]+/submit)?",
+            "/api/dup-rules/check",
+            "/api/configurator/items(?:/[0-9]+/(?:variables|rules|evaluate|instances))?",
+            "/api/process/cards",
+            "/api/process/resources(?:/of-operation/[0-9]+|/formulas(?:/[0-9]+/calculate)?)?"
     ));
 
     private static final Pattern UPDATES = Pattern.compile(String.join("|",
@@ -43,7 +53,7 @@ public final class PublicDemoAccess {
         return switch (method) {
             case "GET", "HEAD" -> path.equals("/api/auth/me") || path.equals("/api/meta/ping")
                     || path.equals("/api/meta/capabilities") || path.matches("/api/files/[0-9]+")
-                    || path.equals("/api/ai/status") || path.equals("/actuator/health")
+                    || path.equals("/api/ai/status") || path.equals("/api/notify-groups") || path.equals("/actuator/health")
                     || READ_PREFIXES.stream().anyMatch(p -> path.equals(p) || path.startsWith(p + "/"));
             case "POST" -> path.equals("/api/auth/login") || ACTIONS.matcher(path).matches();
             case "PUT" -> UPDATES.matcher(path).matches();

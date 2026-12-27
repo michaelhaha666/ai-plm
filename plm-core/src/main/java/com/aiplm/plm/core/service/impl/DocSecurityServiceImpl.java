@@ -23,6 +23,7 @@ import com.aiplm.plm.core.mapper.DocMapper;
 import com.aiplm.plm.core.mapper.DocRevisionMapper;
 import com.aiplm.plm.core.mapper.SysUserMapper;
 import com.aiplm.plm.core.security.AclTargets;
+import com.aiplm.plm.core.security.SecurityProperties;
 import com.aiplm.plm.core.service.AccessPolicyService;
 import com.aiplm.plm.core.service.AclService;
 import com.aiplm.plm.core.service.AuditService;
@@ -92,6 +93,7 @@ public class DocSecurityServiceImpl implements DocSecurityService {
     private final ChangeAffectedItemMapper affectedItemMapper;
     private final AuditService auditService;
     private final AclService aclService;
+    private final SecurityProperties security;
 
     @Override
     public List<SecurityLevelVO> levels() {
@@ -191,7 +193,7 @@ public class DocSecurityServiceImpl implements DocSecurityService {
                 // 是两种不同的状态，不能都记成同一个值
                 return null;
             }
-            level = derived;
+            level = security.isPublicDemo() ? readableByCaller(derived) : derived;
             source = SRC_POLICY;
         }
         Doc patch = new Doc();
@@ -450,6 +452,16 @@ public class DocSecurityServiceImpl implements DocSecurityService {
         }
         return decision != null && decision.mergedAction() != null
                 && Boolean.parseBoolean(String.valueOf(decision.mergedAction().get("requireApproval")));
+    }
+
+    /**
+     * The visitors of the public demo share one account, so a level above its clearance would lock them
+     * out of the document they have just uploaded. Such a level is lowered to the clearance.
+     */
+    private String readableByCaller(String levelCode) {
+        SecurityLevelVO level = findLevel(levelCode);
+        SecurityLevelVO clearance = myClearance();
+        return level.needClearance() && level.rank() > clearance.rank() ? clearance.levelCode() : levelCode;
     }
 
     /** 策略推导的密级（没有返回 null —— null 与"推导成最低"是两回事，调用方要能区分）。 */
